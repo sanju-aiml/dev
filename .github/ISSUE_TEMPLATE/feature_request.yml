@@ -1,0 +1,14 @@
+name: Feature request
+description: Propose a new capability or integration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Problem, description: What failure mode or use case does this address? }
+    validations: { required: true }
+  - type: textarea
+    id: api
+    attributes: { label: Proposed API, description: Python and/or TypeScript sketch }
+  - type: textarea
+    id: alternatives
+    attributes: { label: Alternatives considered }
