@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 fakeredis = pytest.importorskip("fakeredis")
@@ -17,7 +19,17 @@ class Ms:
 
 @pytest.fixture
 def client():
-    return fakeredis.FakeRedis()
+    """fakeredis by default; a real server when DEVGUARD_REDIS_URL is set (CI service container)."""
+    url = os.environ.get("DEVGUARD_REDIS_URL")
+    if url:
+        import redis
+
+        real = redis.Redis.from_url(url)
+        real.flushdb()
+        yield real
+        real.flushdb()
+        return
+    yield fakeredis.FakeRedis()
 
 
 def test_token_bucket(client) -> None:
@@ -74,6 +86,7 @@ def test_storage_error(client) -> None:
         def register_script(self, src):
             def run(**kw):
                 raise ConnectionError("redis down")
+
             return run
 
     with pytest.raises(StorageError):

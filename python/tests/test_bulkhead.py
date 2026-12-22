@@ -107,8 +107,10 @@ async def test_async_queue_timeout() -> None:
     assert isinstance(results[1], BulkheadFull)
 
 
-@pytest.mark.parametrize("kw", [{"max_concurrent": 0}, {"max_concurrent": 1, "max_queue": -1},
-                                {"max_concurrent": 1, "max_wait": -1}])
+@pytest.mark.parametrize(
+    "kw",
+    [{"max_concurrent": 0}, {"max_concurrent": 1, "max_queue": -1}, {"max_concurrent": 1, "max_wait": -1}],
+)
 def test_invalid(kw) -> None:
     with pytest.raises(ConfigurationError):
         Bulkhead(**kw)

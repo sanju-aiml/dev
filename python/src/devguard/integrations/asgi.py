@@ -32,19 +32,27 @@ def client_ip(scope: Scope) -> str:
 
 
 async def _respond(send: Send, status: int, body: bytes, headers: list[tuple[bytes, bytes]]) -> None:
-    await send({
-        "type": "http.response.start",
-        "status": status,
-        "headers": [(b"content-type", b"application/json"), *headers],
-    })
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [(b"content-type", b"application/json"), *headers],
+        }
+    )
     await send({"type": "http.response.body", "body": body})
 
 
 class DevGuardMiddleware:
-    def __init__(self, app: ASGIApp, *, limiter: Any | None = None,
-                 key_func: Callable[[Scope], str] = client_ip,
-                 bulkhead: Any | None = None, fail_open: bool = False,
-                 exempt_paths: frozenset[str] = frozenset()) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        limiter: Any | None = None,
+        key_func: Callable[[Scope], str] = client_ip,
+        bulkhead: Any | None = None,
+        fail_open: bool = False,
+        exempt_paths: frozenset[str] = frozenset(),
+    ) -> None:
         self.app = app
         self.limiter = limiter
         self.key_func = key_func
@@ -66,11 +74,16 @@ class DevGuardMiddleware:
                 decision = None
             if decision is not None and not decision.allowed:
                 retry_after = str(max(1, math.ceil(decision.retry_after))).encode()
-                await _respond(send, 429, b'{"error":"rate limit exceeded"}', [
-                    (b"retry-after", retry_after),
-                    (b"x-ratelimit-limit", str(decision.limit).encode()),
-                    (b"x-ratelimit-remaining", b"0"),
-                ])
+                await _respond(
+                    send,
+                    429,
+                    b'{"error":"rate limit exceeded"}',
+                    [
+                        (b"retry-after", retry_after),
+                        (b"x-ratelimit-limit", str(decision.limit).encode()),
+                        (b"x-ratelimit-remaining", b"0"),
+                    ],
+                )
                 return
         if self.bulkhead is not None:
             try:

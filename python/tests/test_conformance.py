@@ -15,8 +15,12 @@ SPEC = json.loads(SPEC_PATH.read_text())
 
 @pytest.mark.parametrize("case", SPEC["backoff"])
 def test_backoff(case) -> None:
-    p = RetryPolicy(max_attempts=10, base_delay=case["baseDelayMs"] / 1000, multiplier=case["multiplier"],
-                    max_delay=case["maxDelayMs"] / 1000)
+    p = RetryPolicy(
+        max_attempts=10,
+        base_delay=case["baseDelayMs"] / 1000,
+        multiplier=case["multiplier"],
+        max_delay=case["maxDelayMs"] / 1000,
+    )
     assert [round(p.backoff_cap(a) * 1000, 6) for a in case["attempts"]] == case["expectedCapMs"]
 
 

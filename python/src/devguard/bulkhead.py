@@ -34,8 +34,15 @@ def _validate(max_concurrent: int, max_queue: int, max_wait: float) -> None:
 class Bulkhead:
     """Thread-safe bulkhead for synchronous code."""
 
-    def __init__(self, max_concurrent: int, *, max_queue: int = 0, max_wait: float = 0.0,
-                 name: str = "bulkhead", events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        max_concurrent: int,
+        *,
+        max_queue: int = 0,
+        max_wait: float = 0.0,
+        name: str = "bulkhead",
+        events: EventBus | None = None,
+    ) -> None:
         _validate(max_concurrent, max_queue, max_wait)
         self.name = name
         self.max_concurrent = max_concurrent
@@ -61,8 +68,9 @@ class Bulkhead:
                     raise self._reject()
                 self._waiting += 1
                 try:
-                    ok = self._cond.wait_for(lambda: self._active < self.max_concurrent,
-                                             timeout=self.max_wait)
+                    ok = self._cond.wait_for(
+                        lambda: self._active < self.max_concurrent, timeout=self.max_wait
+                    )
                 finally:
                     self._waiting -= 1
                 if not ok:
@@ -79,8 +87,15 @@ class Bulkhead:
 class AsyncBulkhead:
     """Bulkhead for coroutines on a single event loop."""
 
-    def __init__(self, max_concurrent: int, *, max_queue: int = 0, max_wait: float = 0.0,
-                 name: str = "bulkhead", events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        max_concurrent: int,
+        *,
+        max_queue: int = 0,
+        max_wait: float = 0.0,
+        name: str = "bulkhead",
+        events: EventBus | None = None,
+    ) -> None:
         _validate(max_concurrent, max_queue, max_wait)
         self.name = name
         self.max_concurrent = max_concurrent

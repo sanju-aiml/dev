@@ -49,6 +49,8 @@ export class CircuitBreaker {
   private halfOpenInFlight = 0;
   private openedAt: number | undefined;
   private readonly listeners: Listener[] = [];
+  /** Number of state-change listeners that threw (they never affect the call). */
+  listenerErrors = 0;
 
   constructor(options: CircuitBreakerOptions = {}) {
     this.name = options.name ?? "circuit";
@@ -110,7 +112,7 @@ export class CircuitBreaker {
       try {
         l(from, to);
       } catch {
-        /* listener isolation */
+        this.listenerErrors++;
       }
     }
   }

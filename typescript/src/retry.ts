@@ -1,6 +1,6 @@
 /** Retry with capped exponential backoff and full jitter. */
 import { SYSTEM_CLOCK, type Clock } from "./clock.js";
-import { ConfigurationError, DeadlineExceeded, RetryError, isAbortError } from "./errors.js";
+import { CircuitOpenError, ConfigurationError, DeadlineExceeded, RetryError, isAbortError } from "./errors.js";
 import { emit, type EventBus } from "./observability.js";
 import type { Deadline } from "./timeout.js";
 
@@ -17,7 +17,10 @@ export interface RetryOptions {
   maxDelayMs?: number;
   multiplier?: number;
   jitter?: "full" | "none";
-  /** Return false to stop retrying for this error. Abort errors are never retried. */
+  /**
+   * Return false to stop retrying for this error. Abort errors are never retried,
+   * and the default also refuses CircuitOpenError (retrying an open circuit only adds load).
+   */
   retryIf?: (error: unknown) => boolean;
   maxTotalDelayMs?: number;
   name?: string;
@@ -54,7 +57,7 @@ export class Retry {
     this.jitter = options.jitter ?? "full";
     this.maxTotalDelayMs = options.maxTotalDelayMs;
     this.name = options.name ?? "retry";
-    this.retryIf = options.retryIf ?? (() => true);
+    this.retryIf = options.retryIf ?? ((e) => !(e instanceof CircuitOpenError));
     this.clock = options.clock ?? SYSTEM_CLOCK;
     this.random = options.random ?? Math.random;
     this.onRetry = options.onRetry;

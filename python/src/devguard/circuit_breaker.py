@@ -50,6 +50,7 @@ class CircuitSnapshot:
 
 
 _Listener = Callable[[CircuitState, CircuitState], None]
+_Transition = tuple[CircuitState, CircuitState, list[_Listener]]
 
 
 class CircuitBreaker:
@@ -90,6 +91,7 @@ class CircuitBreaker:
         self._half_open_in_flight = 0
         self._opened_at: float | None = None
         self._listeners: list[_Listener] = []
+        self.listener_errors = 0
 
     # -- inspection -------------------------------------------------------
     @property
@@ -102,8 +104,12 @@ class CircuitBreaker:
         with self._lock:
             self._maybe_half_open()
             return CircuitSnapshot(
-                self.name, self._state, self._failures, self._half_open_successes,
-                self._half_open_in_flight, self._opened_at,
+                self.name,
+                self._state,
+                self._failures,
+                self._half_open_successes,
+                self._half_open_in_flight,
+                self._opened_at,
             )
 
     def on_state_change(self, listener: _Listener) -> Callable[[], None]:
@@ -118,7 +124,7 @@ class CircuitBreaker:
         return remove
 
     # -- state machine (call with lock held) -------------------------------
-    def _transition(self, new: CircuitState) -> list[tuple[_Listener, CircuitState, CircuitState]]:
+    def _transition(self, new: CircuitState) -> list[_Transition]:
         old = self._state
         if old is new:
             return []
@@ -133,9 +139,9 @@ class CircuitBreaker:
             self._failures = 0
             self._opened_at = None
             self._half_open_successes = 0
-        return [(listener, old, new) for listener in self._listeners]
+        return [(old, new, list(self._listeners))]
 
-    def _maybe_half_open(self) -> list[tuple[_Listener, CircuitState, CircuitState]]:
+    def _maybe_half_open(self) -> list[_Transition]:
         if (
             self._state is CircuitState.OPEN
             and self._opened_at is not None
@@ -144,14 +150,15 @@ class CircuitBreaker:
             return self._transition(CircuitState.HALF_OPEN)
         return []
 
-    def _notify(self, pending: list[tuple[_Listener, CircuitState, CircuitState]]) -> None:
+    def _notify(self, pending: list[_Transition]) -> None:
         # Called outside the lock so listeners may inspect the breaker.
-        for listener, old, new in pending:
+        for old, new, listeners in pending:
             emit(self._events, "circuit.state_changed", self.name, old=old.value, new=new.value)
-            try:
-                listener(old, new)
-            except Exception:  # noqa: S110 - listener isolation
-                pass
+            for listener in listeners:
+                try:
+                    listener(old, new)
+                except Exception:  # listener isolation: count, never propagate
+                    self.listener_errors += 1
 
     def _acquire(self) -> bool:
         """Admit a call. Returns True if the call is a half-open probe."""
@@ -176,7 +183,7 @@ class CircuitBreaker:
         return probe
 
     def _record(self, probe: bool, exc: BaseException | None) -> None:
-        pending: list[tuple[_Listener, CircuitState, CircuitState]] = []
+        pending: list[_Transition] = []
         is_failure = (
             exc is not None
             and isinstance(exc, self.failure_on)
@@ -238,6 +245,7 @@ class CircuitBreaker:
 
     def __call__(self, fn: Callable[..., Any]) -> Callable[..., Any]:
         if inspect.iscoroutinefunction(fn):
+
             @functools.wraps(fn)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
                 return await self.acall(fn, *args, **kwargs)

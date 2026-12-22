@@ -47,8 +47,7 @@ __all__ = [
 T = TypeVar("T")
 
 #: Headers that must never influence a fingerprint (they carry secrets or vary per hop).
-SENSITIVE_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization", "set-cookie",
-                               "x-api-key"})
+SENSITIVE_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization", "set-cookie", "x-api-key"})
 
 
 def _field(h: Any, data: bytes) -> None:
@@ -256,9 +255,15 @@ class MemoryIdempotencyStore:
 
 
 class IdempotencyGuard:
-    def __init__(self, *, ttl: float = 24 * 3600, store: IdempotencyStore | None = None,
-                 clock: Clock = SYSTEM_CLOCK, name: str = "idempotency",
-                 events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        ttl: float = 24 * 3600,
+        store: IdempotencyStore | None = None,
+        clock: Clock = SYSTEM_CLOCK,
+        name: str = "idempotency",
+        events: EventBus | None = None,
+    ) -> None:
         if not ttl > 0:
             raise ConfigurationError("ttl must be > 0")
         self.ttl = float(ttl)

@@ -32,6 +32,7 @@ def test_error_reporter_failure_isolated() -> None:
     bus = EventBus(on_handler_error=bad_reporter)
     bus.subscribe("*", lambda e: 1 / 0)
     bus.publish("x", "s")
+    assert bus.reporter_errors == 1
 
 
 def test_attribute_sanitization_prevents_log_injection() -> None:

@@ -197,6 +197,7 @@ def test_listener_failure_isolated_and_events(clock: FakeClock) -> None:
     cb.on_state_change(lambda o, n: 1 / 0)
     trip(cb, 1)
     assert seen == [{"old": "closed", "new": "open"}]
+    assert cb.listener_errors == 1
 
 
 def test_reset_and_force_open(clock: FakeClock) -> None:
@@ -236,9 +237,21 @@ async def test_async_decorator(clock: FakeClock) -> None:
     assert await f() == 1
 
 
-@pytest.mark.parametrize("kw", [
-    {"failure_threshold": 0}, {"recovery_timeout": 0}, {"success_threshold": 0}, {"half_open_max_calls": 0}
-])
+@pytest.mark.parametrize(
+    "kw",
+    [{"failure_threshold": 0}, {"recovery_timeout": 0}, {"success_threshold": 0}, {"half_open_max_calls": 0}],
+)
 def test_invalid_config(kw) -> None:
     with pytest.raises(ConfigurationError):
         CircuitBreaker(**kw)
+
+
+def test_state_change_events_without_listeners(clock: FakeClock) -> None:
+    bus = EventBus()
+    seen = []
+    bus.subscribe("circuit.state_changed", lambda e: seen.append(e.attributes["new"]))
+    cb = CircuitBreaker(failure_threshold=1, recovery_timeout=1, clock=clock, events=bus)
+    trip(cb, 1)
+    clock.advance(1)
+    cb.call(ok)
+    assert seen == ["open", "half_open", "closed"]

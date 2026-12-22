@@ -38,9 +38,16 @@ class TokenBucket(RateLimiter[_Bucket]):
     reports whole tokens.
     """
 
-    def __init__(self, capacity: int, refill_rate: float, *, name: str = "token_bucket",
-                 clock: Clock = SYSTEM_CLOCK, store: RateLimitStore | None = None,
-                 events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        capacity: int,
+        refill_rate: float,
+        *,
+        name: str = "token_bucket",
+        clock: Clock = SYSTEM_CLOCK,
+        store: RateLimitStore | None = None,
+        events: EventBus | None = None,
+    ) -> None:
         super().__init__(limit=capacity, name=name, clock=clock, store=store, events=events)
         self.capacity = capacity
         self.refill_rate = _positive("refill_rate", refill_rate)
@@ -64,9 +71,16 @@ class LeakyBucket(RateLimiter[_Bucket]):
     Smooths traffic to ``leak_rate`` with at most ``capacity`` queued burst.
     """
 
-    def __init__(self, capacity: int, leak_rate: float, *, name: str = "leaky_bucket",
-                 clock: Clock = SYSTEM_CLOCK, store: RateLimitStore | None = None,
-                 events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        capacity: int,
+        leak_rate: float,
+        *,
+        name: str = "leaky_bucket",
+        clock: Clock = SYSTEM_CLOCK,
+        store: RateLimitStore | None = None,
+        events: EventBus | None = None,
+    ) -> None:
         super().__init__(limit=capacity, name=name, clock=clock, store=store, events=events)
         self.capacity = capacity
         self.leak_rate = _positive("leak_rate", leak_rate)
@@ -94,9 +108,16 @@ class FixedWindow(RateLimiter[_Window]):
     Simple and cheap, but allows up to ``2 * limit`` across a window boundary.
     """
 
-    def __init__(self, limit: int, window: float, *, name: str = "fixed_window",
-                 clock: Clock = SYSTEM_CLOCK, store: RateLimitStore | None = None,
-                 events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        limit: int,
+        window: float,
+        *,
+        name: str = "fixed_window",
+        clock: Clock = SYSTEM_CLOCK,
+        store: RateLimitStore | None = None,
+        events: EventBus | None = None,
+    ) -> None:
         super().__init__(limit=limit, name=name, clock=clock, store=store, events=events)
         self.window = _positive("window", window)
 
@@ -116,9 +137,16 @@ class SlidingWindow(RateLimiter["deque[float]"]):
     Memory per key is bounded by ``limit`` timestamps.
     """
 
-    def __init__(self, limit: int, window: float, *, name: str = "sliding_window",
-                 clock: Clock = SYSTEM_CLOCK, store: RateLimitStore | None = None,
-                 events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        limit: int,
+        window: float,
+        *,
+        name: str = "sliding_window",
+        clock: Clock = SYSTEM_CLOCK,
+        store: RateLimitStore | None = None,
+        events: EventBus | None = None,
+    ) -> None:
         super().__init__(limit=limit, name=name, clock=clock, store=store, events=events)
         self.window = _positive("window", window)
 

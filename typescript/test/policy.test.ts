@@ -13,7 +13,7 @@ describe("Policy", () => {
     expect(state.calls).toBe(3);
     expect(cb.state).toBe("open");
     const cb2 = new CircuitBreaker({ failureThreshold: 1, clock });
-    const r = new Retry({ maxAttempts: 5, clock, random: seq(0), retryIf: (e) => !(e instanceof CircuitOpenError) });
+    const r = new Retry({ maxAttempts: 5, clock, random: seq(0) });
     const f2 = flaky(99);
     await expect(new Policy({ retry: r, circuitBreaker: cb2 }).execute(f2.fn, [])).rejects.toBeInstanceOf(CircuitOpenError);
     expect(f2.state.calls).toBe(1);

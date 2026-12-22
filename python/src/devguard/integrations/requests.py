@@ -1,7 +1,7 @@
 """``requests`` adapter that runs each request through a :class:`~devguard.policy.Policy`.
 
-    session = requests.Session()
-    session.mount("https://", GuardedAdapter(policy))
+session = requests.Session()
+session.mount("https://", GuardedAdapter(policy))
 """
 
 from __future__ import annotations
@@ -25,8 +25,14 @@ class RetryableHTTPStatus(Exception):
 
 
 class GuardedAdapter(HTTPAdapter):
-    def __init__(self, policy: Policy, *, retry_statuses: frozenset[int] = DEFAULT_STATUSES,
-                 methods: frozenset[str] = IDEMPOTENT, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        policy: Policy,
+        *,
+        retry_statuses: frozenset[int] = DEFAULT_STATUSES,
+        methods: frozenset[str] = IDEMPOTENT,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(**kwargs)
         self._policy = policy
         self._statuses = retry_statuses

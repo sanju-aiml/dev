@@ -143,22 +143,33 @@ def test_rejection_event(clock: FakeClock) -> None:
     assert len(got) == 1
 
 
-@pytest.mark.parametrize("factory", [
-    lambda: TokenBucket(0, 1), lambda: TokenBucket(1, 0), lambda: TokenBucket(1, float("inf")),
-    lambda: LeakyBucket(1, -1), lambda: FixedWindow(1, 0), lambda: SlidingWindow(-1, 1),
-    lambda: TokenBucket(1.5, 1), lambda: MemoryStore(0),
-])
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: TokenBucket(0, 1),
+        lambda: TokenBucket(1, 0),
+        lambda: TokenBucket(1, float("inf")),
+        lambda: LeakyBucket(1, -1),
+        lambda: FixedWindow(1, 0),
+        lambda: SlidingWindow(-1, 1),
+        lambda: TokenBucket(1.5, 1),
+        lambda: MemoryStore(0),
+    ],
+)
 def test_invalid_config(factory) -> None:
     with pytest.raises(ConfigurationError):
         factory()
 
 
-@pytest.mark.parametrize("make", [
-    lambda c: TokenBucket(100, 0.0001, clock=c),
-    lambda c: LeakyBucket(100, 0.0001, clock=c),
-    lambda c: FixedWindow(100, 1000, clock=c),
-    lambda c: SlidingWindow(100, 1000, clock=c),
-])
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda c: TokenBucket(100, 0.0001, clock=c),
+        lambda c: LeakyBucket(100, 0.0001, clock=c),
+        lambda c: FixedWindow(100, 1000, clock=c),
+        lambda c: SlidingWindow(100, 1000, clock=c),
+    ],
+)
 def test_exact_under_thread_contention(make, clock: FakeClock) -> None:
     limiter = make(clock)
     allowed = 0

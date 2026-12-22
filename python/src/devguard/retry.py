@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, TypeVar, cast
 
 from ._clock import SYSTEM_CLOCK, Clock
-from .errors import ConfigurationError, DeadlineExceeded, RetryError
+from .errors import CircuitOpenError, ConfigurationError, DeadlineExceeded, RetryError
 from .observability import EventBus, emit
 from .timeout import current_deadline
 
@@ -53,7 +53,8 @@ class RetryPolicy:
     multiplier: float = 2.0
     jitter: Literal["full", "none"] = "full"
     retry_on: tuple[type[BaseException], ...] = (Exception,)
-    give_up_on: tuple[type[BaseException], ...] = ()
+    give_up_on: tuple[type[BaseException], ...] = (CircuitOpenError,)
+    """Never retried. By default an open circuit is not retried: retrying it only adds load."""
     retry_if: Callable[[BaseException], bool] | None = None
     max_total_delay: float | None = None
 
@@ -130,8 +131,14 @@ class Retry:
         if deadline is not None and deadline.remaining() <= delay:
             return True
         info = AttemptInfo(attempt, delay, exc, self.clock.monotonic() - start)
-        emit(self.events, "retry.attempt_failed", self.name, attempt=attempt, delay=delay,
-             error=type(exc).__name__)
+        emit(
+            self.events,
+            "retry.attempt_failed",
+            self.name,
+            attempt=attempt,
+            delay=delay,
+            error=type(exc).__name__,
+        )
         if self.on_retry is not None:
             self.on_retry(info)
         return delay
@@ -194,6 +201,7 @@ class Retry:
 
     def __call__(self, fn: Callable[..., Any]) -> Callable[..., Any]:
         if inspect.iscoroutinefunction(fn):
+
             @functools.wraps(fn)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
                 return await self.acall(fn, *args, **kwargs)

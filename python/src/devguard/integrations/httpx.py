@@ -27,9 +27,14 @@ class RetryableHTTPStatus(Exception):
 
 
 class GuardedTransport(httpx.BaseTransport):
-    def __init__(self, policy: Policy, transport: httpx.BaseTransport | None = None, *,
-                 retry_statuses: frozenset[int] = DEFAULT_STATUSES,
-                 methods: frozenset[str] = IDEMPOTENT) -> None:
+    def __init__(
+        self,
+        policy: Policy,
+        transport: httpx.BaseTransport | None = None,
+        *,
+        retry_statuses: frozenset[int] = DEFAULT_STATUSES,
+        methods: frozenset[str] = IDEMPOTENT,
+    ) -> None:
         self._policy = policy
         self._inner = transport or httpx.HTTPTransport()
         self._statuses = retry_statuses
@@ -59,9 +64,14 @@ class GuardedTransport(httpx.BaseTransport):
 
 
 class AsyncGuardedTransport(httpx.AsyncBaseTransport):
-    def __init__(self, policy: Policy, transport: httpx.AsyncBaseTransport | None = None, *,
-                 retry_statuses: frozenset[int] = DEFAULT_STATUSES,
-                 methods: frozenset[str] = IDEMPOTENT) -> None:
+    def __init__(
+        self,
+        policy: Policy,
+        transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        retry_statuses: frozenset[int] = DEFAULT_STATUSES,
+        methods: frozenset[str] = IDEMPOTENT,
+    ) -> None:
         self._policy = policy
         self._inner = transport or httpx.AsyncHTTPTransport()
         self._statuses = retry_statuses

@@ -1,8 +1,8 @@
 import asyncio
 
 import pytest
-
 from conftest import Seq
+
 from devguard import (
     Cache,
     CircuitBreaker,
@@ -10,8 +10,8 @@ from devguard import (
     CircuitState,
     ConfigurationError,
     DeadlineExceeded,
-    Fallback,
     FakeClock,
+    Fallback,
     Policy,
     RateLimitExceeded,
     Retry,
@@ -45,8 +45,10 @@ def test_retry_with_breaker_counts_each_attempt(clock: FakeClock) -> None:
 
 def test_open_breaker_stops_retries(clock: FakeClock) -> None:
     cb = CircuitBreaker(failure_threshold=1, clock=clock)
-    p = Policy(retry=Retry(RetryPolicy(max_attempts=5, retry_on=(ConnectionError,)), clock=clock,
-                           random=Seq(0)), circuit_breaker=cb)
+    p = Policy(
+        retry=Retry(RetryPolicy(max_attempts=5), clock=clock, random=Seq(0)),
+        circuit_breaker=cb,
+    )
     f, st = flaky(99)
     with pytest.raises(CircuitOpenError):
         p.call(f)
@@ -94,8 +96,10 @@ def test_cache_hit_skips_rate_limit_and_scopes_by_user(clock: FakeClock) -> None
 
 
 def test_fallback(clock: FakeClock) -> None:
-    p = Policy(circuit_breaker=CircuitBreaker(failure_threshold=1, clock=clock),
-               fallback=Fallback(lambda exc: f"fallback:{type(exc).__name__}"))
+    p = Policy(
+        circuit_breaker=CircuitBreaker(failure_threshold=1, clock=clock),
+        fallback=Fallback(lambda exc: f"fallback:{type(exc).__name__}"),
+    )
     f, _ = flaky(99)
     assert p.call(f) == "fallback:ConnectionError"
     assert p.call(f) == "fallback:CircuitOpenError"
@@ -109,8 +113,10 @@ def test_fallback_filter(clock: FakeClock) -> None:
 
 
 def test_sync_total_timeout_stops_retrying(clock: FakeClock) -> None:
-    p = Policy(retry=Retry(RetryPolicy(max_attempts=50, base_delay=1, max_delay=1, jitter="none"),
-                           clock=clock), timeout=3.5)
+    p = Policy(
+        retry=Retry(RetryPolicy(max_attempts=50, base_delay=1, max_delay=1, jitter="none"), clock=clock),
+        timeout=3.5,
+    )
     f, st = flaky(99)
     with pytest.raises(DeadlineExceeded):
         p.call(f)
@@ -123,16 +129,21 @@ def test_sync_attempt_timeout_rejected() -> None:
         p.call(lambda: 1)
 
 
-@pytest.mark.parametrize("kw", [{"timeout": 0}, {"attempt_timeout": -1},
-                                {"timeout": 1, "attempt_timeout": 2}])
+@pytest.mark.parametrize(
+    "kw", [{"timeout": 0}, {"attempt_timeout": -1}, {"timeout": 1, "attempt_timeout": 2}]
+)
 def test_invalid(kw) -> None:
     with pytest.raises(ConfigurationError):
         Policy(**kw)
 
 
 def test_bulkhead_and_health(clock: FakeClock) -> None:
-    p = Policy(bulkhead=Bulkhead(1), circuit_breaker=CircuitBreaker(clock=clock),
-               cache=Cache(clock=clock), cache_key=lambda: "k")
+    p = Policy(
+        bulkhead=Bulkhead(1),
+        circuit_breaker=CircuitBreaker(clock=clock),
+        cache=Cache(clock=clock),
+        cache_key=lambda: "k",
+    )
     assert p.call(lambda: 1) == 1
     h = p.health()
     assert h["circuit"] == "closed" and h["cache"]["size"] == 1 and h["bulkhead_active"] == 0
@@ -152,8 +163,11 @@ async def test_async_full_stack(clock: FakeClock) -> None:
         retry=Retry(RetryPolicy(max_attempts=3), clock=clock, random=Seq(0)),
         circuit_breaker=CircuitBreaker(clock=clock),
         rate_limiter=TokenBucket(10, 1, clock=clock),
-        cache=Cache(clock=clock), cache_key=lambda u: f"svc:{u}",
-        async_bulkhead=AsyncBulkhead(2), timeout=5, attempt_timeout=1,
+        cache=Cache(clock=clock),
+        cache_key=lambda u: f"svc:{u}",
+        async_bulkhead=AsyncBulkhead(2),
+        timeout=5,
+        attempt_timeout=1,
     )
     assert await p.acall(svc, "ann") == "ANN"
     assert await p.acall(svc, "ann") == "ANN"

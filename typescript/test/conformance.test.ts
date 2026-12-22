@@ -2,17 +2,21 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FakeClock, FixedWindow, LeakyBucket, Retry, SlidingWindow, TokenBucket, fingerprint } from "../src/index.js";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const spec: any = JSON.parse(readFileSync(new URL("../../spec/conformance.json", import.meta.url), "utf8"));
+interface Backoff { baseDelayMs: number; multiplier: number; maxDelayMs: number; attempts: number[]; expectedCapMs: number[] }
+interface Step { atMs: number; allowed: boolean; remaining?: number; retryAfterMs?: number }
+interface LimiterCase { name: string; algorithm: string; capacity: number; rate: number; limit: number; windowMs: number; steps: Step[] }
+interface FpCase { method: string; path: string; body: string | null; scope: string; expected: string }
+interface Spec { backoff: Backoff[]; limiters: LimiterCase[]; fingerprints: FpCase[] }
+
+const spec = JSON.parse(readFileSync(new URL("../../spec/conformance.json", import.meta.url), "utf8")) as Spec;
 
 describe("cross-language conformance", () => {
-  it.each(spec.backoff)("backoff %#", (c: { baseDelayMs: number; multiplier: number; maxDelayMs: number; attempts: number[]; expectedCapMs: number[] }) => {
+  it.each(spec.backoff)("backoff %#", (c) => {
     const r = new Retry({ maxAttempts: 10, baseDelayMs: c.baseDelayMs, multiplier: c.multiplier, maxDelayMs: c.maxDelayMs });
     expect(c.attempts.map((a) => r.backoffCap(a))).toEqual(c.expectedCapMs);
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  it.each(spec.limiters)("$name", (c: any) => {
+  it.each(spec.limiters)("$name", (c) => {
     const clock = new FakeClock(0);
     const limiter =
       c.algorithm === "token_bucket" ? new TokenBucket(c.capacity, c.rate, { clock })
@@ -23,13 +27,12 @@ describe("cross-language conformance", () => {
       (clock as unknown as { current: number }).current = step.atMs;
       const d = limiter.acquire();
       expect(d.allowed, JSON.stringify(step)).toBe(step.allowed);
-      if ("remaining" in step) expect(d.remaining).toBe(step.remaining);
-      if ("retryAfterMs" in step) expect(d.retryAfterMs).toBeCloseTo(step.retryAfterMs, 6);
+      if (step.remaining !== undefined) expect(d.remaining).toBe(step.remaining);
+      if (step.retryAfterMs !== undefined) expect(d.retryAfterMs).toBeCloseTo(step.retryAfterMs, 6);
     }
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  it.each(spec.fingerprints)("fingerprint %#", (c: any) => {
+  it.each(spec.fingerprints)("fingerprint %#", (c) => {
     expect(fingerprint(c.method, c.path, c.body, { scope: c.scope })).toBe(c.expected);
   });
 });

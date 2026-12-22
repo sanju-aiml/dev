@@ -1,8 +1,8 @@
 import asyncio
 
 import pytest
-
 from conftest import Seq
+
 from devguard import AsyncBulkhead, FakeClock, Policy, Retry, RetryPolicy, StorageError, TokenBucket
 from devguard.integrations.asgi import DevGuardMiddleware
 
@@ -38,8 +38,9 @@ async def test_asgi_rate_limit(clock: FakeClock) -> None:
 
 
 async def test_asgi_exempt_and_non_http(clock: FakeClock) -> None:
-    app = DevGuardMiddleware(hello_app, limiter=TokenBucket(1, 0.001, clock=clock),
-                             exempt_paths=frozenset({"/health"}))
+    app = DevGuardMiddleware(
+        hello_app, limiter=TokenBucket(1, 0.001, clock=clock), exempt_paths=frozenset({"/health"})
+    )
     for _ in range(3):
         assert (await asgi_get(app, "/health"))[0] == 200
     called = []
@@ -77,7 +78,7 @@ async def test_asgi_bulkhead() -> None:
 
 @pytest.mark.filterwarnings("ignore:Using `httpx` with `starlette.testclient`")
 def test_starlette_fastapi_style() -> None:
-    starlette = pytest.importorskip("starlette")
+    pytest.importorskip("starlette")
     from starlette.applications import Starlette
     from starlette.responses import PlainTextResponse
     from starlette.routing import Route

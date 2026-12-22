@@ -92,6 +92,7 @@ describe("CircuitBreaker", () => {
     await trip(cb, 1);
     off();
     expect(transitions).toEqual(["closed->open"]);
+    expect(cb.listenerErrors).toBe(1);
     expect(events).toEqual([{ from: "closed", to: "open" }]);
     cb.reset();
     expect(cb.state).toBe("closed");

@@ -104,8 +104,7 @@ def _wall_ms() -> int:
 class _RedisLimiter:
     _script_src: str
 
-    def __init__(self, client: Any, *, limit: int, prefix: str,
-                 now_ms: Callable[[], int] = _wall_ms) -> None:
+    def __init__(self, client: Any, *, limit: int, prefix: str, now_ms: Callable[[], int] = _wall_ms) -> None:
         if not isinstance(limit, int) or limit < 1:
             raise ConfigurationError("limit/capacity must be an integer >= 1")
         if not prefix or not prefix.isprintable():
@@ -141,8 +140,15 @@ class _RedisLimiter:
 class RedisTokenBucket(_RedisLimiter):
     _script_src = _BUCKET_LUA
 
-    def __init__(self, client: Any, capacity: int, refill_rate: float, *,
-                 prefix: str = "devguard:tb", now_ms: Callable[[], int] = _wall_ms) -> None:
+    def __init__(
+        self,
+        client: Any,
+        capacity: int,
+        refill_rate: float,
+        *,
+        prefix: str = "devguard:tb",
+        now_ms: Callable[[], int] = _wall_ms,
+    ) -> None:
         super().__init__(client, limit=capacity, prefix=prefix, now_ms=now_ms)
         if not refill_rate > 0:
             raise ConfigurationError("refill_rate must be > 0")
@@ -160,8 +166,15 @@ class RedisTokenBucket(_RedisLimiter):
 class RedisFixedWindow(_RedisLimiter):
     _script_src = _FIXED_WINDOW
 
-    def __init__(self, client: Any, limit: int, window: float, *,
-                 prefix: str = "devguard:fw", now_ms: Callable[[], int] = _wall_ms) -> None:
+    def __init__(
+        self,
+        client: Any,
+        limit: int,
+        window: float,
+        *,
+        prefix: str = "devguard:fw",
+        now_ms: Callable[[], int] = _wall_ms,
+    ) -> None:
         super().__init__(client, limit=limit, prefix=prefix, now_ms=now_ms)
         if not window > 0:
             raise ConfigurationError("window must be > 0")
@@ -176,8 +189,15 @@ class RedisFixedWindow(_RedisLimiter):
 class RedisSlidingWindow(_RedisLimiter):
     _script_src = _SLIDING_WINDOW
 
-    def __init__(self, client: Any, limit: int, window: float, *,
-                 prefix: str = "devguard:sw", now_ms: Callable[[], int] = _wall_ms) -> None:
+    def __init__(
+        self,
+        client: Any,
+        limit: int,
+        window: float,
+        *,
+        prefix: str = "devguard:sw",
+        now_ms: Callable[[], int] = _wall_ms,
+    ) -> None:
         super().__init__(client, limit=limit, prefix=prefix, now_ms=now_ms)
         if not window > 0:
             raise ConfigurationError("window must be > 0")

@@ -1,8 +1,8 @@
 import asyncio
 
 import pytest
-
 from conftest import Seq
+
 from devguard import (
     ConfigurationError,
     DeadlineExceeded,
@@ -97,11 +97,12 @@ def test_keyboard_interrupt_never_retried(clock: FakeClock) -> None:
 
 def test_on_retry_metadata(clock: FakeClock) -> None:
     seen = []
-    r = Retry(RetryPolicy(max_attempts=3, base_delay=0.5, jitter="none"), clock=clock,
-              on_retry=seen.append)
+    r = Retry(RetryPolicy(max_attempts=3, base_delay=0.5, jitter="none"), clock=clock, on_retry=seen.append)
     r.call(Flaky(2))
     assert [(a.attempt, a.delay, type(a.exception)) for a in seen] == [
-        (1, 0.5, ConnectionError), (2, 1.0, ConnectionError)]
+        (1, 0.5, ConnectionError),
+        (2, 1.0, ConnectionError),
+    ]
 
 
 def test_events_emitted(clock: FakeClock) -> None:
@@ -127,10 +128,19 @@ def test_respects_deadline_scope(clock: FakeClock) -> None:
     assert sum(clock.sleeps) <= 2.5
 
 
-@pytest.mark.parametrize("kw", [
-    {"max_attempts": 0}, {"max_attempts": 101}, {"base_delay": -1}, {"max_delay": 0.01, "base_delay": 1},
-    {"multiplier": 0.5}, {"jitter": "half"}, {"max_total_delay": -1}, {"max_attempts": 1.5},
-])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"max_attempts": 0},
+        {"max_attempts": 101},
+        {"base_delay": -1},
+        {"max_delay": 0.01, "base_delay": 1},
+        {"multiplier": 0.5},
+        {"jitter": "half"},
+        {"max_total_delay": -1},
+        {"max_attempts": 1.5},
+    ],
+)
 def test_invalid_config(kw) -> None:
     with pytest.raises(ConfigurationError):
         RetryPolicy(**kw)
@@ -216,4 +226,19 @@ async def test_async_cancel_during_backoff_sleep() -> None:
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+    assert calls == 1
+
+
+def test_circuit_open_not_retried_by_default(clock: FakeClock) -> None:
+    from devguard import CircuitOpenError
+
+    calls = 0
+
+    def f() -> None:
+        nonlocal calls
+        calls += 1
+        raise CircuitOpenError("c", 1.0)
+
+    with pytest.raises(CircuitOpenError):
+        make(clock, max_attempts=5).call(f)
     assert calls == 1

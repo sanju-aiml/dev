@@ -4,8 +4,16 @@ import time
 
 import pytest
 
-from devguard import ConfigurationError, Deadline, DeadlineExceeded, FakeClock, ThreadTimeout
-from devguard import current_deadline, deadline_scope, with_timeout
+from devguard import (
+    ConfigurationError,
+    Deadline,
+    DeadlineExceeded,
+    FakeClock,
+    ThreadTimeout,
+    current_deadline,
+    deadline_scope,
+    with_timeout,
+)
 
 
 def test_deadline_basics(clock: FakeClock) -> None:

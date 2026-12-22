@@ -32,9 +32,7 @@ __all__ = [
 
 T = TypeVar("T")
 
-_current: contextvars.ContextVar[Deadline | None] = contextvars.ContextVar(
-    "devguard_deadline", default=None
-)
+_current: contextvars.ContextVar[Deadline | None] = contextvars.ContextVar("devguard_deadline", default=None)
 
 
 def _validate(seconds: float) -> float:
@@ -96,9 +94,7 @@ def deadline_scope(seconds: float, clock: Clock = SYSTEM_CLOCK) -> Iterator[Dead
         _current.reset(token)
 
 
-async def with_timeout(
-    awaitable_fn: Callable[[], Awaitable[T]], seconds: float | None = None
-) -> T:
+async def with_timeout(awaitable_fn: Callable[[], Awaitable[T]], seconds: float | None = None) -> T:
     """Run ``awaitable_fn()`` with a timeout, honouring the current deadline.
 
     On timeout the inner task is cancelled (its ``finally`` blocks run) and

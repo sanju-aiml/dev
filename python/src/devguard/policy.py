@@ -75,8 +75,11 @@ class Policy:
             raise ConfigurationError("timeout must be > 0")
         if self.attempt_timeout is not None and not self.attempt_timeout > 0:
             raise ConfigurationError("attempt_timeout must be > 0")
-        if (self.timeout is not None and self.attempt_timeout is not None
-                and self.attempt_timeout > self.timeout):
+        if (
+            self.timeout is not None
+            and self.attempt_timeout is not None
+            and self.attempt_timeout > self.timeout
+        ):
             raise ConfigurationError("attempt_timeout must not exceed timeout")
 
     # -- sync ---------------------------------------------------------------
@@ -136,8 +139,9 @@ class Policy:
                 return self.fallback.handler(exc)  # type: ignore[no-any-return]
             raise
 
-    async def _async_limited(self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...],
-                             kwargs: dict[str, Any]) -> T:
+    async def _async_limited(
+        self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> T:
         if self.rate_limiter is not None:
             key = self.rate_limit_key(*args, **kwargs) if self.rate_limit_key else "default"
             self.rate_limiter.check(key)
@@ -145,16 +149,18 @@ class Policy:
             return await self.async_bulkhead.acall(self._async_deadline, fn, args, kwargs)
         return await self._async_deadline(fn, args, kwargs)
 
-    async def _async_deadline(self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...],
-                              kwargs: dict[str, Any]) -> T:
+    async def _async_deadline(
+        self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> T:
         if self.timeout is None:
             return await self._async_retry(fn, args, kwargs)
         clock = self.retry.clock if self.retry is not None else None
         with deadline_scope(self.timeout, clock) if clock else deadline_scope(self.timeout):
             return await with_timeout(lambda: self._async_retry(fn, args, kwargs))
 
-    async def _async_retry(self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...],
-                           kwargs: dict[str, Any]) -> T:
+    async def _async_retry(
+        self, fn: Callable[..., Awaitable[T]], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> T:
         async def invoke() -> T:
             if self.attempt_timeout is not None:
                 return await with_timeout(lambda: fn(*args, **kwargs), self.attempt_timeout)

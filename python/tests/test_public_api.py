@@ -5,15 +5,56 @@ import inspect
 import devguard
 
 EXPECTED = {
-    "AsyncBulkhead", "AsyncSingleFlight", "AttemptInfo", "Bulkhead", "BulkheadFull", "Cache",
-    "CacheStats", "CircuitBreaker", "CircuitOpenError", "CircuitSnapshot", "CircuitState", "Clock",
-    "ConfigurationError", "Deadline", "DeadlineExceeded", "Decision", "DevGuardError", "Event",
-    "EventBus", "FakeClock", "Fallback", "FixedWindow", "IdempotencyConflict", "IdempotencyGuard",
-    "IdempotencyInProgress", "InMemoryMetrics", "LeakyBucket", "MemoryIdempotencyStore", "MemoryStore",
-    "MetricsRecorder", "Policy", "RateLimitExceeded", "RateLimiter", "Retry", "RetryError",
-    "RetryPolicy", "SingleFlight", "SlidingWindow", "StorageError", "SYSTEM_CLOCK", "SystemClock",
-    "ThreadTimeout", "TokenBucket", "__version__", "current_deadline", "deadline_scope",
-    "fingerprint", "make_key", "retry", "with_timeout",
+    "AsyncBulkhead",
+    "AsyncSingleFlight",
+    "AttemptInfo",
+    "Bulkhead",
+    "BulkheadFull",
+    "Cache",
+    "CacheStats",
+    "CircuitBreaker",
+    "CircuitOpenError",
+    "CircuitSnapshot",
+    "CircuitState",
+    "Clock",
+    "ConfigurationError",
+    "Deadline",
+    "DeadlineExceeded",
+    "Decision",
+    "DevGuardError",
+    "Event",
+    "EventBus",
+    "FakeClock",
+    "Fallback",
+    "FixedWindow",
+    "IdempotencyConflict",
+    "IdempotencyGuard",
+    "IdempotencyInProgress",
+    "InMemoryMetrics",
+    "LeakyBucket",
+    "MemoryIdempotencyStore",
+    "MemoryStore",
+    "MetricsRecorder",
+    "Policy",
+    "RateLimitExceeded",
+    "RateLimiter",
+    "Retry",
+    "RetryError",
+    "RetryPolicy",
+    "SingleFlight",
+    "SlidingWindow",
+    "StorageError",
+    "SYSTEM_CLOCK",
+    "SystemClock",
+    "ThreadTimeout",
+    "TokenBucket",
+    "__version__",
+    "current_deadline",
+    "deadline_scope",
+    "fingerprint",
+    "make_key",
+    "retry",
+    "with_timeout",
 }
 
 
@@ -24,8 +65,16 @@ def test_all_exports_present() -> None:
 
 
 def test_errors_share_base() -> None:
-    for name in ("RetryError", "CircuitOpenError", "RateLimitExceeded", "DeadlineExceeded",
-                 "IdempotencyConflict", "BulkheadFull", "ConfigurationError", "StorageError"):
+    for name in (
+        "RetryError",
+        "CircuitOpenError",
+        "RateLimitExceeded",
+        "DeadlineExceeded",
+        "IdempotencyConflict",
+        "BulkheadFull",
+        "ConfigurationError",
+        "StorageError",
+    ):
         assert issubclass(getattr(devguard, name), devguard.DevGuardError)
     assert issubclass(devguard.DeadlineExceeded, TimeoutError)
     assert issubclass(devguard.ConfigurationError, ValueError)

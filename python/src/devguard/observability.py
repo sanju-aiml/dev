@@ -68,6 +68,7 @@ class EventBus:
         self._on_handler_error = on_handler_error
         self._max_handlers = max_handlers
         self.handler_errors = 0
+        self.reporter_errors = 0
 
     def subscribe(self, event_type: str, handler: Handler) -> Callable[[], None]:
         """Subscribe ``handler`` to ``event_type`` (``"*"`` for all). Returns an unsubscribe function."""
@@ -89,9 +90,7 @@ class EventBus:
 
     def emit(self, event: Event) -> None:
         with self._lock:
-            handlers = list(self._handlers.get(event.type, ())) + list(
-                self._handlers.get("*", ())
-            )
+            handlers = list(self._handlers.get(event.type, ())) + list(self._handlers.get("*", ()))
         for handler in handlers:
             try:
                 handler(event)
@@ -100,8 +99,8 @@ class EventBus:
                 if self._on_handler_error is not None:
                     try:
                         self._on_handler_error(event, exc)
-                    except Exception:  # noqa: S110 - never let reporting break the caller
-                        pass
+                    except Exception:  # never let reporting break the caller
+                        self.reporter_errors += 1
 
     def publish(self, type: str, source: str, **attributes: AttrValue) -> None:
         self.emit(Event(type=type, source=source, attributes=attributes))
@@ -116,7 +115,20 @@ def emit(bus: EventBus | None, type: str, source: str, **attributes: AttrValue) 
 LabelKey = tuple[str, tuple[tuple[str, str], ...]]
 
 DEFAULT_BUCKETS: tuple[float, ...] = (
-    0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0,
+    0.0005,
+    0.001,
+    0.0025,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0,
 )
 
 
@@ -230,9 +242,7 @@ class MetricsRecorder:
         self._unsubscribe = bus.subscribe("*", self._on_event)
 
     def _on_event(self, event: Event) -> None:
-        self.metrics.increment(
-            "devguard_events_total", labels={"type": event.type, "source": event.source}
-        )
+        self.metrics.increment("devguard_events_total", labels={"type": event.type, "source": event.source})
         duration = event.attributes.get("duration")
         if isinstance(duration, (int, float)) and not isinstance(duration, bool):
             self.metrics.observe(

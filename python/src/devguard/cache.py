@@ -39,7 +39,10 @@ def make_key(namespace: str, *parts: Any, **named: Any) -> str:
     if not namespace or ":" in namespace or not namespace.isprintable():
         raise ConfigurationError("namespace must be non-empty, printable, without ':'")
     payload = json.dumps(
-        {"p": list(parts), "n": named}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+        {"p": list(parts), "n": named},
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
         allow_nan=False,
     )
     return f"{namespace}:{hashlib.sha256(payload.encode()).hexdigest()}"
@@ -70,8 +73,15 @@ class Cache(Generic[V]):
       even under concurrent misses (single-flight). Exceptions are not cached.
     """
 
-    def __init__(self, maxsize: int = 1024, ttl: float = 60.0, *, name: str = "cache",
-                 clock: Clock = SYSTEM_CLOCK, events: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        maxsize: int = 1024,
+        ttl: float = 60.0,
+        *,
+        name: str = "cache",
+        clock: Clock = SYSTEM_CLOCK,
+        events: EventBus | None = None,
+    ) -> None:
         if not isinstance(maxsize, int) or maxsize < 1:
             raise ConfigurationError("maxsize must be an integer >= 1")
         if not ttl > 0:
@@ -162,8 +172,9 @@ class Cache(Generic[V]):
 
     def stats(self) -> CacheStats:
         with self._lock:
-            return CacheStats(self._hits, self._misses, self._evictions, self._expirations,
-                              len(self._data), self.maxsize)
+            return CacheStats(
+                self._hits, self._misses, self._evictions, self._expirations, len(self._data), self.maxsize
+            )
 
     # -- single-flight ----------------------------------------------------
     def get_or_set(self, key: str, factory: Callable[[], V], ttl: float | None = None) -> V:
@@ -190,8 +201,7 @@ class Cache(Generic[V]):
                 if slot[1] == 0:
                     self._key_locks.pop(key, None)
 
-    async def aget_or_set(self, key: str, factory: Callable[[], Awaitable[V]],
-                          ttl: float | None = None) -> V:
+    async def aget_or_set(self, key: str, factory: Callable[[], Awaitable[V]], ttl: float | None = None) -> V:
         """Async single-flight. Concurrent callers on one event loop share one factory call.
 
         If the leading caller is cancelled, waiting callers receive
