@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "devguard-toolkit"
+version = "1.0.0"
+description = "Reliability primitives for Python services: retry, circuit breaker, rate limiting, caching, timeouts, idempotency and observability."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "P. Sanjay Kumar" }]
+keywords = ["reliability", "retry", "circuit-breaker", "rate-limit", "resilience", "idempotency"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+  "Framework :: AsyncIO",
+]
+dependencies = []
+
+[project.optional-dependencies]
+redis = ["redis>=4.5"]
+httpx = ["httpx>=0.24"]
+requests = ["requests>=2.28"]
+otel = ["opentelemetry-api>=1.20"]
+dev = [
+  "pytest>=8", "pytest-asyncio>=0.23", "pytest-cov>=5", "mypy>=1.10", "ruff>=0.5",
+  "fakeredis[lua]>=2.20", "redis>=4.5", "httpx>=0.24", "requests>=2.28", "starlette>=0.37",
+  "opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20",
+]
+
+[project.urls]
+Homepage = "https://github.com/sanju-aiml/devguard"
+Issues = "https://github.com/sanju-aiml/devguard/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/devguard"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/devguard", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+markers = ["slow: real-time tests (sub-second)"]
+
+[tool.coverage.run]
+source = ["devguard"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/devguard"]
+
+[[tool.mypy.overrides]]
+module = ["opentelemetry.*", "requests.*", "redis.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["S101", "RUF022", "UP007"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B", "RUF"]
+"benchmarks/**" = ["S"]
