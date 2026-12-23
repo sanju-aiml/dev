@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Check relative links and anchors
+        run: python scripts/check_links.py
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests && ruff format --check src tests
+      - name: Type check
+        run: mypy
+      - name: Unit, integration, concurrency and conformance tests
+        run: pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml
+      - name: Run examples
+        working-directory: .
+        run: |
+          python examples/python/quickstart.py
+          python examples/python/demo_api.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: python-${{ matrix.python }}-reports
+          path: |
+            python/junit.xml
+            python/coverage.xml
+
+  python-redis:
+    name: Python Redis (real server)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Redis integration tests
+        env:
+          DEVGUARD_REDIS_URL: redis://localhost:6379/0
+        run: pytest tests/test_ratelimit_redis.py -v
+
+  typescript:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=junit.xml
+      - run: npm run build
+      - name: Run examples
+        working-directory: .
+        run: |
+          node examples/typescript/quickstart.mjs
+          node examples/typescript/demo-express.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: node-${{ matrix.node }}-reports
+          path: |
+            typescript/junit.xml
+            typescript/coverage/coverage-summary.json
+
+  runtime-compat:
+    # Dev tooling (vitest, eslint) needs Node 22+, but the published package supports Node 18+.
+    # Build once, then exercise the built ESM and CJS entry points on older runtimes.
+    name: Runtime on Node ${{ matrix.node }}
+    needs: typescript
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci && npm pack --pack-destination ..
+        working-directory: typescript
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install tarball in a clean project and smoke test
+        run: bash scripts/smoke-npm.sh sanju-aiml-devguard-*.tgz
+
+  packaging:
+    name: Build and install packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build Python wheel and sdist
+        run: |
+          pip install build twine
+          python -m build python
+          twine check python/dist/*
+      - name: Install wheel in a clean venv
+        run: bash scripts/smoke-python.sh python/dist/*.whl
+      - name: Install sdist in a clean venv
+        run: bash scripts/smoke-python.sh python/dist/*.tar.gz
+      - name: Build npm tarball and install it in a clean project
+        run: |
+          (cd typescript && npm ci && npm pack --pack-destination ..)
+          bash scripts/smoke-npm.sh sanju-aiml-devguard-*.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            python/dist/*
+            sanju-aiml-devguard-*.tgz

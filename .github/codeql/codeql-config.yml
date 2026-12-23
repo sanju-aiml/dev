@@ -1,0 +1,8 @@
+name: DevGuard CodeQL config
+queries:
+  - uses: security-and-quality
+paths-ignore:
+  - "**/node_modules"
+  - "typescript/dist"
+  - "**/coverage"
+  - "**/htmlcov"

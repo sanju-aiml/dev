@@ -1,0 +1,99 @@
+{
+  "name": "@sanju-aiml/devguard",
+  "version": "1.0.0",
+  "description": "Reliability primitives for TypeScript/Node.js: retry, circuit breaker, rate limiting, caching, timeouts, idempotency and observability.",
+  "license": "MIT",
+  "author": "P. Sanjay Kumar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sanju-aiml/dev.git",
+    "directory": "typescript"
+  },
+  "homepage": "https://github.com/sanju-aiml/dev#readme",
+  "bugs": "https://github.com/sanju-aiml/dev/issues",
+  "keywords": [
+    "reliability",
+    "retry",
+    "circuit-breaker",
+    "rate-limit",
+    "resilience",
+    "idempotency"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./express": {
+      "import": {
+        "types": "./dist/esm/integrations/express.d.ts",
+        "default": "./dist/esm/integrations/express.js"
+      },
+      "require": {
+        "types": "./dist/cjs/integrations/express.d.ts",
+        "default": "./dist/cjs/integrations/express.js"
+      }
+    },
+    "./fetch": {
+      "import": {
+        "types": "./dist/esm/integrations/fetch.d.ts",
+        "default": "./dist/esm/integrations/fetch.js"
+      },
+      "require": {
+        "types": "./dist/cjs/integrations/fetch.d.ts",
+        "default": "./dist/cjs/integrations/fetch.js"
+      }
+    },
+    "./axios": {
+      "import": {
+        "types": "./dist/esm/integrations/axios.d.ts",
+        "default": "./dist/esm/integrations/axios.js"
+      },
+      "require": {
+        "types": "./dist/cjs/integrations/axios.d.ts",
+        "default": "./dist/cjs/integrations/axios.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "bench": "node --expose-gc ../benchmarks/typescript/bench.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "axios": "^1.23.0",
+    "eslint": "^10.17.0",
+    "express": "^5.3.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

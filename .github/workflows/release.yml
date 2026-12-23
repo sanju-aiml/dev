@@ -1,0 +1,107 @@
+name: Release
+
+# Publishing only happens when a maintainer runs this workflow by hand with
+# publish=true, AND a reviewer approves the protected "release" environment.
+# Pushing tags or commits never publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to PyPI and npm (requires environment approval)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # sign build provenance attestations
+      attestations: write   # store them on the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Verify versions match
+        run: |
+          py=$(python -c "import tomllib;print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
+          pyinit=$(python -c "import re;print(re.search(r'__version__ = \"(.+)\"', open('python/src/devguard/__init__.py').read()).group(1))")
+          js=$(node -p "require('./typescript/package.json').version")
+          jsconst=$(sed -n 's/^export const VERSION = "\(.*\)";$/\1/p' typescript/src/index.ts)
+          echo "pyproject=$py __init__=$pyinit npm=$js VERSION=$jsconst"
+          test "$py" = "$js" && test "$py" = "$pyinit" && test "$py" = "$jsconst"
+      - name: Full test suites
+        run: |
+          pip install -e "python[dev]"
+          (cd python && pytest -q)
+          (cd typescript && npm ci && npm test)
+      - name: Build artifacts
+        run: |
+          pip install build twine cyclonedx-bom
+          python -m build python
+          twine check python/dist/*
+          (cd typescript && npm pack --pack-destination ../dist-npm)
+      - name: Generate SBOMs (CycloneDX)
+        run: |
+          mkdir -p sbom
+          python -m venv /tmp/sbom-venv
+          /tmp/sbom-venv/bin/pip install --quiet python/dist/*.whl
+          cyclonedx-py environment /tmp/sbom-venv/bin/python --output-format JSON --output-file sbom/devguard-toolkit.cdx.json
+          (cd typescript && npm sbom --sbom-format cyclonedx --omit dev > ../sbom/devguard-npm.cdx.json)
+      - name: Checksums
+        run: sha256sum python/dist/* dist-npm/* sbom/* | tee SHA256SUMS
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            python/dist/*
+            dist-npm/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-artifacts
+          path: |
+            python/dist/*
+            dist-npm/*
+            sbom/*
+            SHA256SUMS
+
+  publish-pypi:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write   # PyPI trusted publishing (OIDC); no API token stored
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-artifacts
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: python/dist
+
+  publish-npm:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write   # npm trusted publishing (OIDC) and provenance; no npm token stored
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-artifacts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24   # ships npm 11, which supports trusted publishing
+          registry-url: https://registry.npmjs.org
+      - run: npm publish dist-npm/*.tgz --access public --provenance

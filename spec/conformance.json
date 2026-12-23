@@ -1,0 +1,233 @@
+{
+  "description": "Cross-language behaviour fixtures. Times are milliseconds. Both the Python and TypeScript test suites replay these scenarios and must produce identical decisions.",
+  "backoff": [
+    {
+      "baseDelayMs": 100,
+      "multiplier": 2,
+      "maxDelayMs": 1000,
+      "attempts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectedCapMs": [
+        100,
+        200,
+        400,
+        800,
+        1000,
+        1000
+      ]
+    },
+    {
+      "baseDelayMs": 50,
+      "multiplier": 3,
+      "maxDelayMs": 10000,
+      "attempts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "expectedCapMs": [
+        50,
+        150,
+        450,
+        1350
+      ]
+    }
+  ],
+  "limiters": [
+    {
+      "name": "token bucket burst then refill",
+      "algorithm": "token_bucket",
+      "capacity": 3,
+      "rate": 2,
+      "steps": [
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 2
+        },
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 1
+        },
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 0,
+          "allowed": false,
+          "retryAfterMs": 500
+        },
+        {
+          "atMs": 500,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 10000,
+          "allowed": true,
+          "remaining": 2
+        }
+      ]
+    },
+    {
+      "name": "leaky bucket",
+      "algorithm": "leaky_bucket",
+      "capacity": 2,
+      "rate": 1,
+      "steps": [
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 1
+        },
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 0,
+          "allowed": false,
+          "retryAfterMs": 1000
+        },
+        {
+          "atMs": 1000,
+          "allowed": true,
+          "remaining": 0
+        }
+      ]
+    },
+    {
+      "name": "fixed window boundary",
+      "algorithm": "fixed_window",
+      "limit": 2,
+      "windowMs": 1000,
+      "steps": [
+        {
+          "atMs": 1000,
+          "allowed": true,
+          "remaining": 1
+        },
+        {
+          "atMs": 1500,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 1999,
+          "allowed": false,
+          "retryAfterMs": 1
+        },
+        {
+          "atMs": 2000,
+          "allowed": true,
+          "remaining": 1
+        }
+      ]
+    },
+    {
+      "name": "sliding window exact",
+      "algorithm": "sliding_window",
+      "limit": 2,
+      "windowMs": 1000,
+      "steps": [
+        {
+          "atMs": 0,
+          "allowed": true,
+          "remaining": 1
+        },
+        {
+          "atMs": 400,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 999,
+          "allowed": false,
+          "retryAfterMs": 1
+        },
+        {
+          "atMs": 1000,
+          "allowed": true,
+          "remaining": 0
+        },
+        {
+          "atMs": 1399,
+          "allowed": false,
+          "retryAfterMs": 1
+        },
+        {
+          "atMs": 1400,
+          "allowed": true,
+          "remaining": 0
+        }
+      ]
+    }
+  ],
+  "fingerprints": [
+    {
+      "method": "POST",
+      "path": "/pay",
+      "body": "{\"amount\":100}",
+      "scope": "user-1",
+      "expected": "fdfd258f0098dee098d9f4816b8dec3a56c9ec3e734af55f06e0396968ec6035"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "body": null,
+      "scope": "",
+      "expected": "9dd7df0898b4a54ac6b5f097b05884c33cb9dbced9c8ecc1c37d6e5470f9c402"
+    },
+    {
+      "method": "put",
+      "path": "/items/42",
+      "body": "",
+      "scope": "tenant-9",
+      "expected": "71ab80080ad822a98cad3e6447e49976b03b0b90e70f7401c60e7a0b3320e804"
+    }
+  ],
+  "retryAfter": {
+    "nowMs": 784111777000,
+    "cases": [
+      {
+        "value": "120",
+        "expectedMs": 120000
+      },
+      {
+        "value": " 0 ",
+        "expectedMs": 0
+      },
+      {
+        "value": "",
+        "expectedMs": null
+      },
+      {
+        "value": "soon",
+        "expectedMs": null
+      },
+      {
+        "value": "-5",
+        "expectedMs": null
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:50:37 GMT",
+        "expectedMs": 60000
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:48:37 GMT",
+        "expectedMs": 0
+      }
+    ]
+  }
+}
