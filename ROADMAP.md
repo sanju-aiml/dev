@@ -2,9 +2,10 @@
 
 A 90-day plan after 1.0. Items are proposals; dates move with contributor time.
 
+Done before 1.0.0: CodeQL, gitleaks and dependency review run on every pull request, and
+workflow actions are pinned to commit SHAs.
+
 ## Days 0-30: hardening
-- Run the GitHub-only checks (CodeQL, gitleaks) on the public repo and fix findings.
-- Pin workflow actions to commit SHAs.
 - Property-based tests (Hypothesis / fast-check) for limiter and backoff invariants.
 - Fuzz `fingerprint` and `make_key` inputs.
 - Publish 1.0.0 to PyPI and npm via the manual release workflow, after approval.

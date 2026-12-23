@@ -44,4 +44,4 @@ Type exports: `Clock`, `DevGuardEvent`, `Handler`, `AttrValue`, `EventBusOptions
 `IdempotencyGuardOptions`, `BulkheadOptions`, `PolicyOptions`, `GuardedFn`.
 
 Subpaths: `/express` (`rateLimitMiddleware`), `/fetch` (`guardedFetch`, `RetryableHttpStatus`,
-`IDEMPOTENT`, `DEFAULT_STATUSES`), `/axios` (`guardedAxiosAdapter`, `axiosRetryIf`).
+`IDEMPOTENT`, `DEFAULT_STATUSES`), `/axios` (`guardedAxiosAdapter`, `axiosRetryIf`; types `AxiosLikeConfig`, `AxiosLikeAdapter`).

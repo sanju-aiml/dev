@@ -3,3 +3,6 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/sanju-aiml/dev/security/advisories/new
     about: Please report security issues privately.
+  - name: Usage questions and troubleshooting
+    url: https://github.com/sanju-aiml/dev/blob/main/docs/troubleshooting.md
+    about: Common problems and fixes. If your question is not answered there, open a feature request or bug report.

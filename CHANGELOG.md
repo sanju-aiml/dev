@@ -22,8 +22,8 @@ repository was available to migrate from; see docs/engineering-audit.md).
 - `Policy` composition with a fixed, documented execution order and fallback.
 - Integrations: ASGI (FastAPI, Starlette), httpx, requests; Express, fetch, axios.
 - Cross-language conformance fixture `spec/conformance.json`.
-- CI (Python 3.10-3.14, Node 22/24 tests, Node 18/20 runtime checks, real Redis), security workflow (bandit, pip-audit, npm audit, gitleaks, CodeQL), manual release workflow with trusted publishing, CycloneDX SBOMs and build provenance attestations. Actions pinned to commit SHAs.
-- Benchmarks, runnable examples and full documentation.
+- CI (Python 3.10-3.14, Node 22/24 tests, Node 18/20 runtime checks, real Redis), security workflow (bandit, pip-audit, npm audit, gitleaks, CodeQL, dependency review), manual release workflow with trusted publishing, CycloneDX SBOMs and build provenance attestations. Actions pinned to commit SHAs.
+- Benchmarks, runnable examples and full documentation; tests check that every documented example compiles (TypeScript type-checks against the API) and that the README Python examples run.
 
 ### Security
 - See docs/security-audit.md for the 1.0 review and its findings.
