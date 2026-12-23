@@ -203,3 +203,22 @@ def test_requests_retryable_status_parses_retry_after() -> None:
     r.status_code = 503
     r.headers["Retry-After"] = "7"
     assert RetryableHTTPStatus(r).retry_after == 7.0
+
+
+@pytest.mark.filterwarnings("ignore:Using `httpx` with `starlette.testclient`")
+def test_fastapi_app() -> None:
+    fastapi = pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    app = fastapi.FastAPI()
+
+    @app.get("/items/{item_id}")
+    async def item(item_id: int) -> dict[str, int]:
+        return {"id": item_id}
+
+    app.add_middleware(DevGuardMiddleware, limiter=TokenBucket(2, 0.001))
+    with TestClient(app) as c:
+        assert c.get("/items/1").json() == {"id": 1}
+        assert c.get("/items/2").status_code == 200
+        r = c.get("/items/3")
+        assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1

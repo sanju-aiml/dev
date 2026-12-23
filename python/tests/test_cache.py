@@ -199,3 +199,25 @@ def test_memory_stays_bounded(clock: FakeClock) -> None:
     for i in range(10_000):
         c.set(f"k{i}", b"x" * 100)
     assert len(c) == 50
+
+
+# -- None as a value (production audit #12) -----------------------------------
+
+
+def test_none_is_a_cached_value_distinguishable_from_a_miss(clock) -> None:
+    from devguard import Cache
+
+    c = Cache(maxsize=4, ttl=10, clock=clock)
+    c.set("k", None)
+    missing = object()
+    assert c.get("k", missing) is None
+    assert c.get("absent", missing) is missing
+    assert "k" in c and "absent" not in c
+    calls = []
+
+    def factory() -> None:
+        calls.append(1)
+
+    assert c.get_or_set("n", factory) is None
+    assert c.get_or_set("n", factory) is None
+    assert calls == [1]  # a None result is cached, not recomputed

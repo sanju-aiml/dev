@@ -95,7 +95,8 @@ class EventBus:
             try:
                 handler(event)
             except Exception as exc:  # handler isolation is the contract
-                self.handler_errors += 1
+                with self._lock:
+                    self.handler_errors += 1
                 if self._on_handler_error is not None:
                     try:
                         self._on_handler_error(event, exc)

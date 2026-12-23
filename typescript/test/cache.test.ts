@@ -81,3 +81,18 @@ describe("Cache", () => {
     expect(() => new Cache().set("k", 1, -1)).toThrow(ConfigurationError);
   });
 });
+
+describe("undefined as a value (production audit #12)", () => {
+  it("caches undefined and tells it apart from a miss with has()", async () => {
+    const c = new Cache<string | undefined>({ maxSize: 4, ttlMs: 10_000, clock: new FakeClock() });
+    c.set("k", undefined);
+    expect(c.get("k")).toBeUndefined();
+    expect(c.has("k")).toBe(true);
+    expect(c.has("absent")).toBe(false);
+    let calls = 0;
+    const factory = async () => { calls++; return undefined; };
+    expect(await c.getOrSet("n", factory)).toBeUndefined();
+    expect(await c.getOrSet("n", factory)).toBeUndefined();
+    expect(calls).toBe(1);
+  });
+});
