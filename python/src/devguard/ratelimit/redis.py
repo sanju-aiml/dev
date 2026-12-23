@@ -141,13 +141,13 @@ class _RedisLimiter:
         self, key: str = "default", cost: int = 1, timeout: float | None = None, clock: Clock = SYSTEM_CLOCK
     ) -> Decision:
         """Block until capacity is available or ``timeout`` seconds pass (see ``RateLimiter.wait``)."""
-        return wait_for_capacity(self, clock, key, cost, timeout)  # type: ignore[arg-type]
+        return wait_for_capacity(self.acquire, clock, key, cost, timeout)  # type: ignore[attr-defined]
 
     async def wait_async(
         self, key: str = "default", cost: int = 1, timeout: float | None = None, clock: Clock = SYSTEM_CLOCK
     ) -> Decision:
         """Async :meth:`wait`."""
-        return await await_capacity(self, clock, key, cost, timeout)  # type: ignore[arg-type]
+        return await await_capacity(self.acquire, clock, key, cost, timeout)  # type: ignore[attr-defined]
 
 
 class RedisTokenBucket(_RedisLimiter):

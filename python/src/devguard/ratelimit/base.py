@@ -142,15 +142,11 @@ class RateLimiter(ABC, Generic[S]):
         :class:`RateLimitExceeded` without sleeping when the next wait would cross
         the timeout, so callers never wait longer than they asked for.
         """
-        return wait_for_capacity(self, self._clock, key, cost, timeout)
+        return wait_for_capacity(self.acquire, self._clock, key, cost, timeout)
 
     async def wait_async(self, key: str = "default", cost: int = 1, timeout: float | None = None) -> Decision:
         """Async :meth:`wait`; suspends the task instead of blocking the thread."""
-        return await await_capacity(self, self._clock, key, cost, timeout)
-
-
-class _Acquirer(Protocol):
-    def acquire(self, key: str = ..., cost: int = ...) -> Decision: ...
+        return await await_capacity(self.acquire, self._clock, key, cost, timeout)
 
 
 def _validate_timeout(timeout: float | None) -> None:
@@ -159,13 +155,13 @@ def _validate_timeout(timeout: float | None) -> None:
 
 
 def wait_for_capacity(
-    limiter: _Acquirer, clock: Clock, key: str, cost: int, timeout: float | None
+    acquire: Callable[[str, int], Decision], clock: Clock, key: str, cost: int, timeout: float | None
 ) -> Decision:
     """Shared blocking wait used by memory and Redis limiters."""
     _validate_timeout(timeout)
     deadline = None if timeout is None else clock.monotonic() + timeout
     while True:
-        decision = limiter.acquire(key, cost)
+        decision = acquire(key, cost)
         if decision.allowed:
             return decision
         if deadline is not None and clock.monotonic() + decision.retry_after > deadline:
@@ -174,13 +170,13 @@ def wait_for_capacity(
 
 
 async def await_capacity(
-    limiter: _Acquirer, clock: Clock, key: str, cost: int, timeout: float | None
+    acquire: Callable[[str, int], Decision], clock: Clock, key: str, cost: int, timeout: float | None
 ) -> Decision:
     """Shared async wait used by memory and Redis limiters."""
     _validate_timeout(timeout)
     deadline = None if timeout is None else clock.monotonic() + timeout
     while True:
-        decision = limiter.acquire(key, cost)
+        decision = acquire(key, cost)
         if decision.allowed:
             return decision
         if deadline is not None and clock.monotonic() + decision.retry_after > deadline:
