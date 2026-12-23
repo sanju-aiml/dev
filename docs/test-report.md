@@ -1,7 +1,7 @@
 # Test and verification report: 1.0.0
 
-Run on 2026-12-22 from a clean clone of branch `feature/devguard-1.0`, on a 4-vCPU Linux
-VM. Raw JUnit XML and coverage reports are in the release bundle under `artifacts/`.
+Local run on 2026-12-22 from a clean clone of branch `feature/devguard-1.0`, on a 4-vCPU Linux
+VM; GitHub Actions results are at the end. Raw JUnit XML and coverage reports are in the release bundle under `artifacts/`.
 
 ## Results
 
@@ -49,12 +49,22 @@ fixed/sliding window edges, TTL expiry), error paths, storage failures, invalid 
 large inputs (long keys hashed), memory growth (10k-200k keys against bounded stores),
 event handler failures, public API compatibility, packaging, and cross-language behaviour.
 
-## Not verified here (blocked)
+## GitHub Actions (PR #1, 2026-12-23)
 
-| Item | Why | How to verify |
-|---|---|---|
-| GitHub Actions runs (CI, Security, Release) | No GitHub repository was available to push to | Push the branch; check the Actions tab |
-| CodeQL | Runs only on GitHub | Security workflow after push |
-| gitleaks | Binary not available in this environment; detect-secrets was used instead | Security workflow after push |
-| Python 3.10-3.12 on macOS/Windows; Node on macOS/Windows | Only Linux available | Add OS matrix entries if needed |
-| PyPI / npm publishing | Not requested; requires your approval | Release workflow with `publish=true` |
+All 16 checks passed on GitHub-hosted runners: Python 3.10-3.13, Python with a real Redis
+service, Node 22 and 24, runtime checks of the packed tarball on Node 18 and 20, package
+build and clean installs, bandit, pip-audit, npm audit, gitleaks, and CodeQL for Python and
+JavaScript/TypeScript.
+
+The first CodeQL run reported 18 code-quality alerts (1 error, 2 warnings, 15 notes). The
+error, both warnings and the 4 lower notes that pointed at real code were fixed in `c6fde7b`.
+The 11 remaining notes are intentional or false positives and are documented on the PR:
+3 `except BaseException` blocks that record the failure and re-raise it unchanged, and 8
+`...` bodies of Protocol and abstract-method stubs.
+
+## Not verified
+
+| Item | Why |
+|---|---|
+| macOS and Windows | CI runs on Linux only; add OS matrix entries if needed |
+| PyPI / npm publishing | Not requested; requires the maintainer's approval |

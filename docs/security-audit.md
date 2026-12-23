@@ -12,8 +12,8 @@ internal review by the maintainers, not an external audit or certification.
 | Python dependency audit | pip-audit 2.10.1 over all optional and dev dependencies | no known vulnerabilities |
 | npm dependency audit | `npm audit` (dev dependencies; there are no runtime dependencies) | 0 vulnerabilities after upgrading to vitest 5 / eslint 10; the initial vitest 3 toolchain had 2 critical and 5 moderate advisories |
 | Secret scan | detect-secrets 1.5.0 over the working tree | no secrets; only hits were tool cache files (git-ignored) and SHA-256 test vectors in `spec/conformance.json` (false positives). Sanity check: a planted GitHub-token-shaped string was detected. |
-| Secret scan in CI | gitleaks | configured in `security.yml`; not run locally (binary not available offline) |
-| CodeQL | GitHub CodeQL | configured in `security.yml`; runs on GitHub only, not yet executed |
+| Secret scan in CI | gitleaks | passed on GitHub Actions (PR #1) |
+| CodeQL | GitHub CodeQL, security-and-quality queries | passed on PR #1 after fixes: no security alerts; 1 quality error and 2 warnings fixed, 11 notes documented as intended or false positives |
 
 Raw outputs: `artifacts/security/` in the release bundle.
 
