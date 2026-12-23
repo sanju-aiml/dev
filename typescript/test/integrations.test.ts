@@ -54,9 +54,8 @@ describe("fetch wrapper", () => {
     const f = guardedFetch(new Policy<[]>({ retry: new Retry({ maxAttempts: 3, clock: new FakeClock(), random: seq(0) }) }), { fetch: fake });
     expect((await f("https://svc.test/")).status).toBe(200);
     expect(n).toBe(3);
-    const always = (async () => new Response("x", { status: 503 })) as typeof fetch;
     let posts = 0;
-    const countPost = (async (i: RequestInfo | URL, init?: RequestInit) => { posts++; return always(i, init); }) as typeof fetch;
+    const countPost = (async () => { posts++; return new Response("x", { status: 503 }); }) as typeof fetch;
     const g = guardedFetch(new Policy<[]>({ retry: new Retry({ maxAttempts: 2, clock: new FakeClock(), random: seq(0) }) }), { fetch: countPost });
     expect((await g("https://svc.test/")).status).toBe(503);
     expect(posts).toBe(2);

@@ -15,6 +15,7 @@ import asyncio
 import concurrent.futures
 import contextlib
 import contextvars
+import math
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -38,7 +39,7 @@ _current: contextvars.ContextVar[Deadline | None] = contextvars.ContextVar("devg
 def _validate(seconds: float) -> float:
     if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
         raise ConfigurationError("timeout must be a number of seconds")
-    if seconds != seconds or seconds <= 0:  # NaN or non-positive
+    if math.isnan(seconds) or seconds <= 0:
         raise ConfigurationError("timeout must be > 0")
     return float(seconds)
 

@@ -179,7 +179,7 @@ def test_concurrent_failures_open_exactly_once(clock: FakeClock) -> None:
             try:
                 cb.call(boom)
             except (ConnectionError, CircuitOpenError):
-                pass
+                continue  # both outcomes are expected while the breaker trips
 
     ts = [threading.Thread(target=worker) for _ in range(16)]
     for t in ts:

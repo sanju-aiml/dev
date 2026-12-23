@@ -56,7 +56,10 @@ def test_invalidation(clock: FakeClock) -> None:
     for k in ("user:1:a", "user:1:b", "user:2:a"):
         c.set(k, 1)
     assert c.invalidate_prefix("user:1:") == 2
-    assert c.delete("user:2:a") and not c.delete("user:2:a")
+    first_delete = c.delete("user:2:a")
+    second_delete = c.delete("user:2:a")
+    assert first_delete is True
+    assert second_delete is False
     c.set("z", 1)
     c.clear()
     assert len(c) == 0

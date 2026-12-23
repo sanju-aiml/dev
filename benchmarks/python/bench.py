@@ -21,10 +21,20 @@ import time
 import tracemalloc
 from collections.abc import Callable
 
-import devguard
 from devguard import (
-    Cache, CircuitBreaker, EventBus, FixedWindow, InMemoryMetrics, MetricsRecorder, Policy, Retry,
-    RetryPolicy, SingleFlight, SlidingWindow, TokenBucket,
+    Cache,
+    CircuitBreaker,
+    EventBus,
+    FixedWindow,
+    InMemoryMetrics,
+    MetricsRecorder,
+    Policy,
+    Retry,
+    RetryPolicy,
+    SingleFlight,
+    SlidingWindow,
+    TokenBucket,
+    __version__,
 )
 
 
@@ -80,14 +90,14 @@ def cases() -> dict[str, Callable[[], object]]:
         t = tenacity.Retrying(stop=tenacity.stop_after_attempt(3), reraise=True)
         out["compare_tenacity_success_path"] = lambda: t(noop)
     except ImportError:
-        pass
+        print("tenacity not installed; skipping comparison")
     try:
         import pybreaker
 
         pb = pybreaker.CircuitBreaker()
         out["compare_pybreaker_closed"] = lambda: pb.call(noop)
     except ImportError:
-        pass
+        print("pybreaker not installed; skipping comparison")
     return out
 
 
@@ -100,8 +110,13 @@ def memory_under_load() -> dict[str, int]:
         cache.set(f"k{i}", b"x")
     current, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    return {"keys_touched": 200_000, "limiter_store_max_keys": 10_000, "cache_maxsize": 1000,
-            "current_bytes": current, "peak_bytes": peak}
+    return {
+        "keys_touched": 200_000,
+        "limiter_store_max_keys": 10_000,
+        "cache_maxsize": 1000,
+        "current_bytes": current,
+        "peak_bytes": peak,
+    }
 
 
 async def async_policy(n: int) -> float:
@@ -126,7 +141,7 @@ def main() -> None:
     ops, batches, warmup = (2_000, 30, 2_000) if args.quick else (10_000, 60, 10_000)
     results = {name: measure(fn, ops, batches, warmup) for name, fn in cases().items()}
     report = {
-        "devguard_version": devguard.__version__,
+        "devguard_version": __version__,
         "python": sys.version.split()[0],
         "implementation": platform.python_implementation(),
         "platform": platform.platform(),
@@ -138,9 +153,10 @@ def main() -> None:
     }
     print(f"{'case':40s} {'median ns':>10s} {'p95 ns':>10s} {'p99 ns':>10s} {'ops/s':>12s}")
     for name, r in results.items():
-        print(f"{name:40s} {r['median_ns']:10.0f} {r['p95_ns']:10.0f} {r['p99_ns']:10.0f} {r['ops_per_sec']:12.0f}")
+        cols = f"{r['median_ns']:10.0f} {r['p95_ns']:10.0f} {r['p99_ns']:10.0f} {r['ops_per_sec']:12.0f}"
+        print(f"{name:40s} {cols}")
     print(f"async policy per call: {report['async_policy_per_call_ns']:.0f} ns")
-    print(f"memory after 200k distinct keys: peak {report['memory']['peak_bytes']/1e6:.2f} MB")
+    print(f"memory after 200k distinct keys: peak {report['memory']['peak_bytes'] / 1e6:.2f} MB")
     if args.json:
         with open(args.json, "w") as f:
             json.dump(report, f, indent=2)
