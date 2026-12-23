@@ -203,3 +203,57 @@ def test_clock_going_backwards_is_tolerated() -> None:
     c.set(50)
     d = tb.acquire()
     assert d.allowed and d.remaining == 0
+
+
+# -- bounded waiting (production audit #5) ------------------------------------
+
+
+def test_wait_sleeps_retry_after_then_acquires(clock: FakeClock) -> None:
+    tb = TokenBucket(capacity=1, refill_rate=2, clock=clock)
+    tb.wait()
+    d = tb.wait()
+    assert d.allowed and clock.sleeps == [pytest.approx(0.5)]
+
+
+def test_wait_without_timeout_blocks_until_allowed(clock: FakeClock) -> None:
+    fw = FixedWindow(limit=1, window=10, clock=clock)
+    fw.wait()
+    assert fw.wait().allowed
+    assert sum(clock.sleeps) == pytest.approx(10)
+
+
+def test_wait_raises_instead_of_crossing_timeout(clock: FakeClock) -> None:
+    fw = FixedWindow(limit=1, window=10, clock=clock)
+    fw.wait()
+    with pytest.raises(RateLimitExceeded) as info:
+        fw.wait(timeout=5)
+    assert info.value.retry_after == pytest.approx(10)
+    assert clock.sleeps == []  # never slept past what the caller allowed
+    assert fw.wait(timeout=10).allowed
+
+
+@pytest.mark.parametrize("bad", [-1, float("nan")])
+def test_wait_rejects_bad_timeout(clock: FakeClock, bad: float) -> None:
+    with pytest.raises(ConfigurationError):
+        TokenBucket(capacity=1, refill_rate=1, clock=clock).wait(timeout=bad)
+
+
+async def test_wait_async(clock: FakeClock) -> None:
+    tb = TokenBucket(capacity=1, refill_rate=4, clock=clock)
+    await tb.wait_async()
+    assert (await tb.wait_async(timeout=1)).allowed
+    assert clock.sleeps == [pytest.approx(0.25)]
+    with pytest.raises(RateLimitExceeded):
+        await tb.wait_async(timeout=0.1)
+
+
+async def test_wait_async_is_cancellable() -> None:
+    import asyncio
+
+    fw = FixedWindow(limit=1, window=60)
+    fw.acquire()
+    task = asyncio.ensure_future(fw.wait_async())
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task

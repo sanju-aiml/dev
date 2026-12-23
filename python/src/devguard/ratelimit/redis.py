@@ -18,8 +18,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from .._clock import SYSTEM_CLOCK, Clock
 from ..errors import ConfigurationError, RateLimitExceeded, StorageError
-from .base import Decision, normalize_key
+from .base import Decision, await_capacity, normalize_key, wait_for_capacity
 
 __all__ = ["RedisTokenBucket", "RedisFixedWindow", "RedisSlidingWindow"]
 
@@ -135,6 +136,18 @@ class _RedisLimiter:
         if not decision.allowed:
             raise RateLimitExceeded(decision.retry_after, decision.limit)
         return decision
+
+    def wait(
+        self, key: str = "default", cost: int = 1, timeout: float | None = None, clock: Clock = SYSTEM_CLOCK
+    ) -> Decision:
+        """Block until capacity is available or ``timeout`` seconds pass (see ``RateLimiter.wait``)."""
+        return wait_for_capacity(self, clock, key, cost, timeout)  # type: ignore[arg-type]
+
+    async def wait_async(
+        self, key: str = "default", cost: int = 1, timeout: float | None = None, clock: Clock = SYSTEM_CLOCK
+    ) -> Decision:
+        """Async :meth:`wait`."""
+        return await await_capacity(self, clock, key, cost, timeout)  # type: ignore[arg-type]
 
 
 class RedisTokenBucket(_RedisLimiter):

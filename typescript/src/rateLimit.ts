@@ -115,6 +115,26 @@ export abstract class RateLimiter<S> {
     if (!d.allowed) throw new RateLimitExceeded(d.retryAfterMs, d.limit);
     return d;
   }
+
+  /**
+   * Wait until `cost` units are available. Sleeps the limiter's own retryAfterMs between
+   * attempts. Throws RateLimitExceeded without sleeping when the next wait would cross
+   * `timeoutMs`, and rejects with the signal's reason when `signal` aborts.
+   */
+  async wait(key = "default", cost = 1, options: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<Decision> {
+    const { timeoutMs, signal } = options;
+    if (timeoutMs !== undefined && !(timeoutMs >= 0)) throw new ConfigurationError("timeoutMs must be >= 0");
+    const deadline = timeoutMs === undefined ? undefined : this.clock.now() + timeoutMs;
+    for (;;) {
+      signal?.throwIfAborted();
+      const d = this.acquire(key, cost);
+      if (d.allowed) return d;
+      if (deadline !== undefined && this.clock.now() + d.retryAfterMs > deadline) {
+        throw new RateLimitExceeded(d.retryAfterMs, d.limit);
+      }
+      await this.clock.sleep(d.retryAfterMs, signal);
+    }
+  }
 }
 
 interface Bucket {

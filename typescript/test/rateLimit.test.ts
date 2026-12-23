@@ -108,3 +108,34 @@ describe("rate limiters", () => {
     expect(f).toThrow(ConfigurationError);
   });
 });
+
+describe("bounded waiting (production audit #5)", () => {
+  it("sleeps retryAfterMs then acquires", async () => {
+    const clock = new FakeClock();
+    const tb = new TokenBucket(1, 2, { clock });
+    await tb.wait();
+    expect((await tb.wait()).allowed).toBe(true);
+    expect(clock.sleeps).toEqual([500]);
+  });
+
+  it("throws instead of waiting past timeoutMs", async () => {
+    const clock = new FakeClock();
+    const fw = new FixedWindow(1, 10_000, { clock });
+    await fw.wait();
+    await expect(fw.wait("default", 1, { timeoutMs: 5000 })).rejects.toBeInstanceOf(RateLimitExceeded);
+    expect(clock.sleeps).toEqual([]);
+    expect((await fw.wait("default", 1, { timeoutMs: 10_000 })).allowed).toBe(true);
+    await expect(fw.wait("default", 1, { timeoutMs: -1 })).rejects.toBeInstanceOf(ConfigurationError);
+    await expect(fw.wait("default", 1, { timeoutMs: Number.NaN })).rejects.toBeInstanceOf(ConfigurationError);
+  });
+
+  it("honours abort signals", async () => {
+    const fw = new FixedWindow(1, 60_000);
+    fw.acquire();
+    const controller = new AbortController();
+    const pending = fw.wait("default", 1, { signal: controller.signal });
+    controller.abort(new Error("stop"));
+    await expect(pending).rejects.toThrow("stop");
+    await expect(fw.wait("default", 1, { signal: AbortSignal.abort(new Error("pre")) })).rejects.toThrow("pre");
+  });
+});

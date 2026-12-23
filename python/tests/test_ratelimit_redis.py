@@ -100,3 +100,42 @@ def test_validation(client) -> None:
         RedisFixedWindow(client, 1, 1, prefix="")
     with pytest.raises(ConfigurationError):
         RedisSlidingWindow(client, 2, 1).acquire(cost=3)
+
+
+class SharedTime:
+    """Clock whose sleeps also advance the limiter's millisecond time source."""
+
+    def __init__(self, ms: Ms) -> None:
+        self.ms = ms
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.ms.now / 1000
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.ms.now += round(seconds * 1000)
+
+    async def asleep(self, seconds: float) -> None:
+        self.sleep(seconds)
+
+
+def test_redis_wait_and_timeout(client) -> None:
+    ms = Ms()
+    t = SharedTime(ms)
+    fw = RedisFixedWindow(client, limit=1, window=2, now_ms=ms)
+    fw.wait("w", clock=t)
+    with pytest.raises(RateLimitExceeded):
+        fw.wait("w", timeout=1, clock=t)
+    assert t.sleeps == []
+    assert fw.wait("w", timeout=3, clock=t).allowed
+    assert t.sleeps and sum(t.sleeps) <= 2.0 + 1e-9
+
+
+async def test_redis_wait_async(client) -> None:
+    ms = Ms()
+    t = SharedTime(ms)
+    tb = RedisTokenBucket(client, capacity=1, refill_rate=1, now_ms=ms)
+    await tb.wait_async("a", clock=t)
+    assert (await tb.wait_async("a", timeout=2, clock=t)).allowed
+    assert t.sleeps == [pytest.approx(1.0)]
