@@ -36,8 +36,9 @@ jobs:
           py=$(python -c "import tomllib;print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
           pyinit=$(python -c "import re;print(re.search(r'__version__ = \"(.+)\"', open('python/src/devguard/__init__.py').read()).group(1))")
           js=$(node -p "require('./typescript/package.json').version")
-          echo "pyproject=$py __init__=$pyinit npm=$js"
-          test "$py" = "$js" && test "$py" = "$pyinit"
+          jsconst=$(sed -n 's/^export const VERSION = "\(.*\)";$/\1/p' typescript/src/index.ts)
+          echo "pyproject=$py __init__=$pyinit npm=$js VERSION=$jsconst"
+          test "$py" = "$js" && test "$py" = "$pyinit" && test "$py" = "$jsconst"
       - name: Full test suites
         run: |
           pip install -e "python[dev]"
