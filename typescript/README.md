@@ -20,4 +20,4 @@ const policy = new Policy({
 const balance = await policy.execute((signal) => fetch(url, { signal }).then((r) => r.json()), []);
 ```
 
-Full documentation: https://github.com/sanju-aiml/devguard
+Full documentation: https://github.com/sanju-aiml/dev

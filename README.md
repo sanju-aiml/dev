@@ -4,8 +4,8 @@ Reliability primitives for Python and TypeScript services: retry, circuit breaki
 rate limiting, caching, timeouts, request protection, bulkheads and observability,
 with the same concepts and documented behaviour in both languages.
 
-[![CI](https://github.com/sanju-aiml/devguard/actions/workflows/ci.yml/badge.svg)](https://github.com/sanju-aiml/devguard/actions/workflows/ci.yml)
-[![Security](https://github.com/sanju-aiml/devguard/actions/workflows/security.yml/badge.svg)](https://github.com/sanju-aiml/devguard/actions/workflows/security.yml)
+[![CI](https://github.com/sanju-aiml/dev/actions/workflows/ci.yml/badge.svg)](https://github.com/sanju-aiml/dev/actions/workflows/ci.yml)
+[![Security](https://github.com/sanju-aiml/dev/actions/workflows/security.yml/badge.svg)](https://github.com/sanju-aiml/dev/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > Status: 1.0.0 release candidate. Not yet published to PyPI or npm.

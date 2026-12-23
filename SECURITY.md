@@ -12,7 +12,7 @@
 Please do **not** open a public issue for security problems.
 
 Use GitHub's private vulnerability reporting:
-**Security > Report a vulnerability** on https://github.com/sanju-aiml/devguard.
+**Security > Report a vulnerability** on https://github.com/sanju-aiml/dev.
 Include affected package (Python or TypeScript) and version, a description, and steps or
 code to reproduce.
 

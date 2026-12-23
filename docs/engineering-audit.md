@@ -19,6 +19,9 @@ At audit time that repository could not be inspected:
 Because there was no code to audit, there is no inventory of pre-existing bugs, security
 weaknesses or test gaps to report, and no existing public API to stay compatible with.
 
+Note: the project was later published at `github.com/sanju-aiml/dev`; the packages keep the names
+`devguard-toolkit` and `@sanju-aiml/devguard`.
+
 ## Decision
 
 Build DevGuard 1.0 as a fresh implementation of the described scope, treating the brief's

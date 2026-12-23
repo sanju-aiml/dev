@@ -20,4 +20,4 @@ policy = Policy(
 result = policy.call(fetch_balance, account_id)
 ```
 
-Full documentation: https://github.com/sanju-aiml/devguard
+Full documentation: https://github.com/sanju-aiml/dev

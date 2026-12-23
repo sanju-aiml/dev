@@ -4,4 +4,4 @@
 
 Development of 1.0 was assisted by Claude (Anthropic), credited in commit trailers.
 
-Contributors are listed by GitHub at https://github.com/sanju-aiml/devguard/graphs/contributors.
+Contributors are listed by GitHub at https://github.com/sanju-aiml/dev/graphs/contributors.

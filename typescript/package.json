@@ -6,11 +6,11 @@
   "author": "P. Sanjay Kumar",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sanju-aiml/devguard.git",
+    "url": "git+https://github.com/sanju-aiml/dev.git",
     "directory": "typescript"
   },
-  "homepage": "https://github.com/sanju-aiml/devguard#readme",
-  "bugs": "https://github.com/sanju-aiml/devguard/issues",
+  "homepage": "https://github.com/sanju-aiml/dev#readme",
+  "bugs": "https://github.com/sanju-aiml/dev/issues",
   "keywords": [
     "reliability",
     "retry",

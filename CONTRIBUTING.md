@@ -5,7 +5,7 @@ Thanks for helping. Small, focused pull requests with tests are the fastest to r
 ## Setup
 
 ```bash
-git clone https://github.com/sanju-aiml/devguard && cd devguard
+git clone https://github.com/sanju-aiml/dev devguard && cd devguard
 
 # Python
 cd python && python -m venv .venv && . .venv/bin/activate
