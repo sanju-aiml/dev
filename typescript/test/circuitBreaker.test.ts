@@ -116,4 +116,61 @@ describe("CircuitBreaker", () => {
   it.each([{ failureThreshold: 0 }, { recoveryTimeoutMs: 0 }, { successThreshold: 0 }, { halfOpenMaxCalls: 1.5 }])("invalid %o", (o) => {
     expect(() => new CircuitBreaker(o)).toThrow(ConfigurationError);
   });
+
+  describe("stale in-flight results (production audit #1)", () => {
+    it("a late failure from before recovery does not count", async () => {
+      const clock = new FakeClock();
+      const cb = new CircuitBreaker({ failureThreshold: 2, recoveryTimeoutMs: 1000, clock });
+      const gate = deferred<string>();
+      const slow = cb.execute(async () => { await gate.promise; throw new Error("late"); });
+      await trip(cb, 2);
+      clock.advance(1000);
+      await cb.execute(ok);
+      expect(cb.state).toBe("closed");
+      gate.resolve("go");
+      await expect(slow).rejects.toThrow("late");
+      expect(cb.snapshot().consecutiveFailures).toBe(0);
+      await trip(cb, 1);
+      expect(cb.state).toBe("closed");
+    });
+
+    it("a late success does not reset a new failure streak", async () => {
+      const clock = new FakeClock();
+      const cb = new CircuitBreaker({ failureThreshold: 2, recoveryTimeoutMs: 1000, clock });
+      const gate = deferred<string>();
+      const slow = cb.execute(() => gate.promise);
+      await trip(cb, 2);
+      clock.advance(1000);
+      await cb.execute(ok);
+      await trip(cb, 1);
+      gate.resolve("late ok");
+      await slow;
+      expect(cb.snapshot().consecutiveFailures).toBe(1);
+      await trip(cb, 1);
+      expect(cb.state).toBe("open");
+    });
+
+    it("a probe in flight cannot close the circuit after forceOpen", async () => {
+      const clock = new FakeClock();
+      const cb = new CircuitBreaker({ failureThreshold: 1, recoveryTimeoutMs: 1, clock });
+      await trip(cb, 1);
+      clock.advance(1);
+      const gate = deferred<string>();
+      const probe = cb.execute(() => gate.promise);
+      cb.forceOpen();
+      gate.resolve("ok");
+      await probe;
+      expect(cb.state).toBe("open");
+    });
+
+    it("reset discards in-flight results", async () => {
+      const cb = new CircuitBreaker({ failureThreshold: 1, clock: new FakeClock() });
+      const gate = deferred<string>();
+      const slow = cb.execute(async () => { await gate.promise; throw new Error("late"); });
+      cb.reset();
+      gate.resolve("go");
+      await expect(slow).rejects.toThrow();
+      expect(cb.state).toBe("closed");
+    });
+  });
 });

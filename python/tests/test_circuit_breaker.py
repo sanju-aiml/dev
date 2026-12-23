@@ -255,3 +255,70 @@ def test_state_change_events_without_listeners(clock: FakeClock) -> None:
     clock.advance(1)
     cb.call(ok)
     assert seen == ["open", "half_open", "closed"]
+
+
+# -- regression: stale in-flight results (production audit #1) -----------------
+
+
+def test_stale_failure_does_not_count_after_recovery(clock: FakeClock) -> None:
+    cb = CircuitBreaker(failure_threshold=2, recovery_timeout=1, clock=clock)
+    stale = cb._acquire()  # a slow call admitted while CLOSED
+    trip(cb, 2)  # breaker opens meanwhile
+    clock.advance(1)
+    cb.call(ok)  # probe succeeds: CLOSED again (new generation)
+    assert cb.state is CircuitState.CLOSED
+    cb._record(stale, ConnectionError("late"))  # the slow call finally fails
+    assert cb.snapshot().consecutive_failures == 0
+    trip(cb, 1)
+    assert cb.state is CircuitState.CLOSED  # one fresh failure, not two
+
+
+def test_stale_success_does_not_reset_new_failure_streak(clock: FakeClock) -> None:
+    cb = CircuitBreaker(failure_threshold=2, recovery_timeout=1, clock=clock)
+    stale = cb._acquire()
+    trip(cb, 2)
+    clock.advance(1)
+    cb.call(ok)
+    trip(cb, 1)  # fresh failure in the new CLOSED period
+    cb._record(stale, None)  # stale success must not wipe it
+    assert cb.snapshot().consecutive_failures == 1
+    trip(cb, 1)
+    assert cb.state is CircuitState.OPEN
+
+
+def test_stale_probe_cannot_close_after_force_open(clock: FakeClock) -> None:
+    cb = CircuitBreaker(failure_threshold=1, recovery_timeout=1, clock=clock)
+    trip(cb, 1)
+    clock.advance(1)
+    probe = cb._acquire()
+    assert probe[0] is True
+    cb.force_open()  # operator re-opens while the probe is in flight
+    cb._record(probe, None)
+    assert cb.state is CircuitState.OPEN
+
+
+def test_reset_discards_in_flight_results(clock: FakeClock) -> None:
+    cb = CircuitBreaker(failure_threshold=1, clock=clock)
+    stale = cb._acquire()
+    cb.reset()
+    cb._record(stale, ConnectionError())
+    assert cb.state is CircuitState.CLOSED
+
+
+async def test_stale_async_call_ignored_end_to_end(clock: FakeClock) -> None:
+    cb = CircuitBreaker(failure_threshold=1, recovery_timeout=1, clock=clock)
+    gate = asyncio.Event()
+
+    async def slow_fail() -> None:
+        await gate.wait()
+        raise ConnectionError("late")
+
+    slow = asyncio.create_task(cb.acall(slow_fail))
+    await asyncio.sleep(0)
+    trip(cb, 1)
+    clock.advance(1)
+    await cb.acall(asyncio.sleep, 0)  # probe succeeds -> CLOSED
+    gate.set()
+    with pytest.raises(ConnectionError):
+        await slow
+    assert cb.state is CircuitState.CLOSED

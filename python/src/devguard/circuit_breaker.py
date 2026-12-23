@@ -9,6 +9,9 @@ State machine::
 
 In HALF_OPEN at most ``half_open_max_calls`` probes run concurrently; other
 calls are rejected with :class:`~devguard.errors.CircuitOpenError`.
+Every admitted call is tagged with the breaker's state generation; a result that
+arrives after the state has changed (a stale in-flight call) is ignored, so it can
+neither close the circuit nor count toward a later failure streak.
 All transitions happen inside a lock and never across an ``await``, so the
 same instance is safe to share between threads and event-loop tasks.
 """
@@ -91,6 +94,7 @@ class CircuitBreaker:
         self._half_open_in_flight = 0
         self._opened_at: float | None = None
         self._listeners: list[_Listener] = []
+        self._generation = 0
         self.listener_errors = 0
 
     # -- inspection -------------------------------------------------------
@@ -129,6 +133,7 @@ class CircuitBreaker:
         if old is new:
             return []
         self._state = new
+        self._generation += 1
         if new is CircuitState.OPEN:
             self._opened_at = self._clock.monotonic()
             self._half_open_successes = 0
@@ -158,15 +163,17 @@ class CircuitBreaker:
                 try:
                     listener(old, new)
                 except Exception:  # listener isolation: count, never propagate
-                    self.listener_errors += 1
+                    with self._lock:
+                        self.listener_errors += 1
 
-    def _acquire(self) -> bool:
-        """Admit a call. Returns True if the call is a half-open probe."""
+    def _acquire(self) -> tuple[bool, int]:
+        """Admit a call. Returns (is half-open probe, state generation at admission)."""
         rejection: CircuitOpenError | None = None
         probe = False
         with self._lock:
             pending = self._maybe_half_open()
             state = self._state
+            generation = self._generation
             if state is CircuitState.HALF_OPEN and self._half_open_in_flight < self.half_open_max_calls:
                 self._half_open_in_flight += 1
                 probe = True
@@ -180,9 +187,10 @@ class CircuitBreaker:
         if rejection is not None:
             emit(self._events, "circuit.rejected", self.name, state=state.value)
             raise rejection
-        return probe
+        return probe, generation
 
-    def _record(self, probe: bool, exc: BaseException | None) -> None:
+    def _record(self, ticket: tuple[bool, int], exc: BaseException | None) -> None:
+        probe, generation = ticket
         pending: list[_Transition] = []
         is_failure = (
             exc is not None
@@ -192,6 +200,10 @@ class CircuitBreaker:
         )
         neutral = exc is not None and not is_failure
         with self._lock:
+            if generation != self._generation:
+                # Admitted before the last state change: its probe slot was already
+                # reset and its outcome describes an earlier period. Ignore it.
+                return
             if probe:
                 self._half_open_in_flight = max(0, self._half_open_in_flight - 1)
             if self._state is CircuitState.HALF_OPEN and probe:
@@ -208,33 +220,34 @@ class CircuitBreaker:
                         pending = self._transition(CircuitState.OPEN)
                 elif not neutral:
                     self._failures = 0
-            # Results of calls admitted in an earlier state are ignored otherwise.
         self._notify(pending)
 
     # -- public API ---------------------------------------------------------
     def call(self, fn: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
-        probe = self._acquire()
+        ticket = self._acquire()
         try:
             result = fn(*args, **kwargs)
         except BaseException as exc:
-            self._record(probe, exc)
+            self._record(ticket, exc)
             raise
-        self._record(probe, None)
+        self._record(ticket, None)
         return result
 
     async def acall(self, fn: Callable[..., Awaitable[T]], /, *args: Any, **kwargs: Any) -> T:
-        probe = self._acquire()
+        ticket = self._acquire()
         try:
             result = await fn(*args, **kwargs)
         except BaseException as exc:
-            self._record(probe, exc)
+            self._record(ticket, exc)
             raise
-        self._record(probe, None)
+        self._record(ticket, None)
         return result
 
     def reset(self) -> None:
         with self._lock:
             pending = self._transition(CircuitState.CLOSED)
+            if not pending:
+                self._generation += 1  # discard in-flight results even when already closed
             self._failures = 0
         self._notify(pending)
 

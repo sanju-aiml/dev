@@ -3,7 +3,8 @@
  * OPEN -> HALF_OPEN after `recoveryTimeoutMs`; HALF_OPEN admits at most
  * `halfOpenMaxCalls` concurrent probes; `successThreshold` successes close it,
  * any failure re-opens it. JavaScript runs callbacks one at a time, so state
- * updates are atomic between awaits.
+ * updates are atomic between awaits. Each admitted call is tagged with the state
+ * generation; results that arrive after a state change are ignored.
  */
 import { SYSTEM_CLOCK, type Clock } from "./clock.js";
 import { CircuitOpenError, ConfigurationError, isAbortError } from "./errors.js";
@@ -48,6 +49,7 @@ export class CircuitBreaker {
   private halfOpenSuccesses = 0;
   private halfOpenInFlight = 0;
   private openedAt: number | undefined;
+  private generation = 0;
   private readonly listeners: Listener[] = [];
   /** Number of state-change listeners that threw (they never affect the call). */
   listenerErrors = 0;
@@ -96,6 +98,7 @@ export class CircuitBreaker {
     const from = this.current;
     if (from === to) return;
     this.current = to;
+    this.generation++;
     if (to === "open") {
       this.openedAt = this.clock.now();
       this.halfOpenSuccesses = 0;
@@ -123,12 +126,13 @@ export class CircuitBreaker {
     }
   }
 
-  private acquire(): boolean {
+  /** @internal Admit a call; returns [isProbe, generation]. */
+  acquire(): [boolean, number] {
     this.maybeHalfOpen();
-    if (this.current === "closed") return false;
+    if (this.current === "closed") return [false, this.generation];
     if (this.current === "half_open" && this.halfOpenInFlight < this.halfOpenMaxCalls) {
       this.halfOpenInFlight++;
-      return true;
+      return [true, this.generation];
     }
     const retryAfter =
       this.current === "open" && this.openedAt !== undefined
@@ -138,7 +142,10 @@ export class CircuitBreaker {
     throw new CircuitOpenError(this.name, retryAfter);
   }
 
-  private record(probe: boolean, failed: boolean, neutral: boolean): void {
+  /** @internal Record the outcome of an admitted call. */
+  record(ticket: [boolean, number], failed: boolean, neutral: boolean): void {
+    const [probe, generation] = ticket;
+    if (generation !== this.generation) return; // stale: admitted before the last state change
     if (probe) this.halfOpenInFlight = Math.max(0, this.halfOpenInFlight - 1);
     if (this.current === "half_open" && probe) {
       if (failed) this.transition("open");
@@ -153,16 +160,16 @@ export class CircuitBreaker {
   }
 
   async execute<T>(fn: () => Promise<T>): Promise<T> {
-    const probe = this.acquire();
+    const ticket = this.acquire();
     let result: T;
     try {
       result = await fn();
     } catch (error) {
       const neutral = isAbortError(error) || !this.isFailure(error);
-      this.record(probe, !neutral, neutral);
+      this.record(ticket, !neutral, neutral);
       throw error;
     }
-    this.record(probe, false, false);
+    this.record(ticket, false, false);
     return result;
   }
 
@@ -171,7 +178,9 @@ export class CircuitBreaker {
   }
 
   reset(): void {
+    const before = this.generation;
     this.transition("closed");
+    if (this.generation === before) this.generation++; // discard in-flight results even when already closed
     this.failures = 0;
   }
 
