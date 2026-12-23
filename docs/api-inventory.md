@@ -9,7 +9,7 @@ by `python/tests/test_public_api.py` and `typescript/test/publicApi.test.ts`.
 |---|---|
 | Clock | `Clock`, `SystemClock`, `FakeClock`, `SYSTEM_CLOCK` |
 | Errors | `DevGuardError`, `ConfigurationError`, `RetryError`, `CircuitOpenError`, `RateLimitExceeded`, `DeadlineExceeded`, `IdempotencyConflict`, `IdempotencyInProgress`, `BulkheadFull`, `StorageError` |
-| Retry | `Retry`, `RetryPolicy`, `AttemptInfo`, `retry` |
+| Retry | `Retry`, `RetryPolicy`, `AttemptInfo`, `retry`, `parse_retry_after`, `retry_after_hint` |
 | Circuit breaker | `CircuitBreaker`, `CircuitState`, `CircuitSnapshot` |
 | Rate limiting | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `FixedWindow`, `SlidingWindow`, `MemoryStore`, `Decision` |
 | Cache | `Cache`, `CacheStats`, `make_key` |
@@ -35,7 +35,8 @@ Runtime exports: `Bulkhead`, `BulkheadFull`, `Cache`, `CircuitBreaker`, `Circuit
 `InMemoryMetrics`, `LeakyBucket`, `MemoryIdempotencyStore`, `MemoryStore`, `MetricsRecorder`, `Policy`,
 `RateLimitExceeded`, `RateLimiter`, `Retry`, `RetryError`, `SENSITIVE_HEADERS`, `SYSTEM_CLOCK`,
 `SingleFlight`, `SlidingWindow`, `StorageError`, `SystemClock`, `TokenBucket`, `VERSION`, `anySignal`,
-`fingerprint`, `isAbortError`, `makeEvent`, `makeKey`, `normalizeKey`, `validateIdempotencyKey`, `withTimeout`.
+`fingerprint`, `isAbortError`, `makeEvent`, `makeKey`, `normalizeKey`, `parseRetryAfter`, `retryAfterHint`, `validateIdempotencyKey`,
+`withTimeout`.
 
 Type exports: `Clock`, `DevGuardEvent`, `Handler`, `AttrValue`, `EventBusOptions`, `RetryOptions`,
 `AttemptInfo`, `CallOptions`, `CircuitBreakerOptions`, `CircuitState`, `CircuitSnapshot`, `Decision`,

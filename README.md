@@ -167,7 +167,7 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability and
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/good-first-issues.md](docs/good-first-issues.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/good-first-issues.md](docs/good-first-issues.md) and [docs/community.md](docs/community.md).
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Roadmap

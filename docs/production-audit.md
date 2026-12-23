@@ -35,3 +35,26 @@ Note: the brief refers to PR #2; the repository has a single pull request, #1, f
   npm scope needs an npm user or organization named `sanju-aiml`.
 - CodeQL notes still open on the PR (BaseException re-raise, Protocol stubs) are intended
   behaviour or false positives; explained on each thread.
+
+## Resolution
+
+| # | Status | Commit | Regression tests |
+|---|---|---|---|
+| 1 | Fixed | `601c4c0` | Python `test_stale_*`, `test_reset_discards_in_flight_results`; TypeScript "stale in-flight results" (3 of its tests fail on the old code) |
+| 2 | Fixed | `72cdcb8` | CI run on the PR shows no deprecation annotations |
+| 3 | Fixed | `8c4b661` | `test_retry_waits_at_least_retry_after`, `test_retry_after_beyond_max_delay_gives_up`, `test_httpx_honours_retry_after_header`, TypeScript fetch and axios Retry-After tests, conformance `retryAfter` cases |
+| 4 | Fixed | `8c4b661` | `test_custom_filters_do_not_reenable_open_circuit_retries`; TypeScript "custom retryIf does not re-enable open-circuit retries" |
+| 5 | Fixed | `2e52450` | `test_wait_*`, `test_redis_wait_*` (real Redis and fakeredis); TypeScript "bounded waiting" |
+| 6 | Fixed | `72cdcb8` | Python 3.14 CI job |
+| 7 | Fixed | `72cdcb8` | Release workflow builds SBOMs, `SHA256SUMS` and provenance attestations; publishing still needs manual dispatch with `publish: true` |
+| 8 | Fixed | `4d392de` | `test_fastapi_app` |
+| 9 | Fixed | `601c4c0`, `4d392de` | Covered by existing listener/handler isolation tests |
+| 10 | Fixed | `8c4b661` | `test_retry_if_evaluated_once_per_failure`; TypeScript "evaluates retryIf once per failure" |
+| 11 | Fixed | this commit | `scripts/check_links.py` (CI `docs` job; external links weekly in the Security workflow) |
+| 12 | Documented and tested | `4d392de` | `test_none_is_a_cached_value_distinguishable_from_a_miss`; TypeScript "undefined as a value" |
+
+Behaviour changes for anyone who used a pre-release build of this branch: `RetryPolicy.give_up_on`
+now defaults to `()` (open circuits are excluded by `retry_open_circuit=False` instead), and the
+TypeScript `retryIf` default is `() => true` for the same reason. Retries can now wait longer than
+the computed backoff when an error carries `retry_after`; set `respect_retry_after=False` /
+`respectRetryAfter: false` to keep the old timing.

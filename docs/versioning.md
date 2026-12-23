@@ -18,5 +18,5 @@
 
 ## Supported runtimes
 
-Python versions supported upstream (currently 3.10-3.13) and Node.js 18+ for the published
+Python versions supported upstream (currently 3.10-3.14) and Node.js 18+ for the published
 package. Dropping a runtime happens in a minor release with at least 30 days' notice in the CHANGELOG.

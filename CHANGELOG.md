@@ -10,10 +10,10 @@ First release of both packages, built as a fresh implementation (no earlier publ
 repository was available to migrate from; see docs/engineering-audit.md).
 
 ### Added
-- Python package `devguard-toolkit` (Python 3.10-3.13) and npm package `@sanju-aiml/devguard` (Node.js 18+).
-- Retry with capped exponential backoff, full jitter, retry filters, total delay budget, deadline awareness and attempt metadata.
-- Circuit breaker with closed/open/half-open states, configurable half-open concurrency and success threshold, state-change listeners and events.
-- Rate limiters: token bucket, leaky bucket, fixed window, exact sliding window; bounded in-memory store; Redis implementations (Python) using atomic Lua scripts.
+- Python package `devguard-toolkit` (Python 3.10-3.14) and npm package `@sanju-aiml/devguard` (Node.js 18+).
+- Retry with capped exponential backoff, full jitter, retry filters, total delay budget, deadline awareness, attempt metadata and `Retry-After` support. Open circuits are never retried unless opted in.
+- Circuit breaker with closed/open/half-open states, configurable half-open concurrency and success threshold, state-change listeners and events. Results of calls started before a state change are ignored.
+- Rate limiters: token bucket, leaky bucket, fixed window, exact sliding window; bounded in-memory store; bounded `wait` helpers (sync, async, AbortSignal); Redis implementations (Python) using atomic Lua scripts.
 - TTL + LRU cache with single-flight `get_or_set` / `getOrSet`, prefix invalidation, statistics and deterministic `make_key` / `makeKey`.
 - Deadlines, async timeouts with cancellation (asyncio / AbortSignal), and a documented sync `ThreadTimeout` (Python).
 - Request fingerprints (SHA-256 / HMAC, identical across languages), idempotency guard, single-flight deduplication.
@@ -22,7 +22,7 @@ repository was available to migrate from; see docs/engineering-audit.md).
 - `Policy` composition with a fixed, documented execution order and fallback.
 - Integrations: ASGI (FastAPI, Starlette), httpx, requests; Express, fetch, axios.
 - Cross-language conformance fixture `spec/conformance.json`.
-- CI (Python 3.10-3.13, Node 22/24 tests, Node 18/20 runtime checks, real Redis), security workflow (bandit, pip-audit, npm audit, gitleaks, CodeQL), manual release workflow with trusted publishing.
+- CI (Python 3.10-3.14, Node 22/24 tests, Node 18/20 runtime checks, real Redis), security workflow (bandit, pip-audit, npm audit, gitleaks, CodeQL), manual release workflow with trusted publishing, CycloneDX SBOMs and build provenance attestations. Actions pinned to commit SHAs.
 - Benchmarks, runnable examples and full documentation.
 
 ### Security

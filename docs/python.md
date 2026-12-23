@@ -15,9 +15,11 @@ policy = RetryPolicy(
     multiplier=2.0,
     jitter="full",             # or "none"
     retry_on=(ConnectionError, TimeoutError),
-    give_up_on=(PermissionError,),   # default: (CircuitOpenError,)
+    give_up_on=(PermissionError,),
     retry_if=lambda exc: True,
     max_total_delay=10.0,      # optional budget for all sleeps
+    respect_retry_after=True,  # default: wait at least an error's retry_after
+    retry_open_circuit=False,  # default: never retry CircuitOpenError
 )
 r = Retry(policy, name="inventory", on_retry=lambda info: log(info.attempt, info.delay))
 r.call(fn, *args)          # sync
@@ -32,6 +34,14 @@ def get_user(uid): ...
 - Exceptions excluded by `retry_on`/`give_up_on`/`retry_if` propagate unchanged.
 - `CancelledError`, `KeyboardInterrupt`, `SystemExit`, `GeneratorExit` are never retried.
 - Inside a `deadline_scope`, retry stops (raising `DeadlineExceeded`) when the next backoff would cross the deadline.
+- `CircuitOpenError` is never retried unless `retry_open_circuit=True`, whatever `retry_on`/`retry_if` say.
+- Errors with a numeric `retry_after` (`RateLimitExceeded`, `CircuitOpenError`, the httpx/requests
+  `RetryableHTTPStatus` built from a `Retry-After` header) set the minimum wait. If that wait exceeds
+  `max_delay`, retrying stops with `RetryError` instead of retrying early.
+- Filters (`retry_on`, `give_up_on`, `retry_if`) are evaluated once per failure.
+- `parse_retry_after(value)` parses a header value (seconds or HTTP-date); `retry_after_hint(exc)` reads the hint.
+- Only idempotent requests should be retried. The HTTP integrations retry `GET`, `HEAD`, `OPTIONS`,
+  `PUT`, `DELETE` and `TRACE` by default; for other operations pair retries with an `IdempotencyGuard`.
 
 ## CircuitBreaker
 
@@ -61,8 +71,13 @@ sw = SlidingWindow(limit=100, window=60)                # exact; O(limit) memory
 
 decision = tb.acquire("user:42", cost=1)   # Decision(allowed, limit, remaining, retry_after)
 tb.check("user:42")                        # raises RateLimitExceeded when denied
+tb.wait("user:42", timeout=2.0)            # sleeps retry_after until allowed; raises if it would exceed 2s
+await tb.wait_async("user:42", timeout=2.0)
 TokenBucket(10, 5, store=MemoryStore(max_keys=50_000))
 ```
+
+`wait`/`wait_async` never sleep past `timeout` (they raise `RateLimitExceeded` first). With no
+timeout they wait indefinitely, so set one in request paths. Redis limiters have the same methods.
 
 Redis (`pip install "devguard-toolkit[redis]"`):
 
@@ -86,7 +101,9 @@ cache.get_or_set(key, lambda: load(user_id))            # single-flight across t
 await cache.aget_or_set(key, lambda: aload(user_id))    # single-flight within an event loop
 ```
 
-Exceptions are never cached. `None` is a cacheable value.
+Exceptions are never cached. `None` is a cacheable value: `get(key)` returns `None` for both a
+cached `None` and a miss, so pass a sentinel default (`get(key, MISSING)`) or use `key in cache`
+when the difference matters. `get_or_set` caches a `None` result.
 
 ## Timeouts
 
