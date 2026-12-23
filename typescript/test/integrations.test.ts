@@ -92,7 +92,7 @@ describe("axios adapter", () => {
       return { status: 200, data: "ok", statusText: "OK", headers: {}, config };
     };
     const policy = new Policy<[]>({ retry: new Retry({ maxAttempts: 3, clock: new FakeClock(), random: seq(0), retryIf: axiosRetryIf }) });
-    const client = axios.create({ adapter: guardedAxiosAdapter(policy, adapter as never) as never });
+    const client = axios.create({ adapter: guardedAxiosAdapter(policy, adapter) });
     expect((await client.get("https://svc.test/")).data).toBe("ok");
     expect(n).toBe(3);
 
@@ -101,6 +101,10 @@ describe("axios adapter", () => {
       m++;
       throw new AxiosError("nf", "ERR_BAD_REQUEST", config, null, { status: 404, data: "", statusText: "", headers: {}, config });
     };
+    // Regression: the documented form type-checks against axios's own types without casts.
+    const real = axios.create({ adapter: guardedAxiosAdapter(policy, axios.getAdapter(axios.defaults.adapter)) });
+    expect(typeof real.get).toBe("function");
+
     let r = 0;
     const limited = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
       if (++r === 1) throw new AxiosError("limited", "ERR_BAD_REQUEST", config, null, { status: 429, data: "", statusText: "", headers: { "retry-after": "3" }, config });
@@ -108,10 +112,10 @@ describe("axios adapter", () => {
     };
     const clock = new FakeClock();
     const p3 = new Policy<[]>({ retry: new Retry({ maxAttempts: 3, baseDelayMs: 10, maxDelayMs: 5000, clock, random: seq(1), retryIf: axiosRetryIf }) });
-    expect((await axios.create({ adapter: guardedAxiosAdapter(p3, limited as never) as never }).get("https://svc.test/")).data).toBe("ok");
+    expect((await axios.create({ adapter: guardedAxiosAdapter(p3, limited) }).get("https://svc.test/")).data).toBe("ok");
     expect(clock.sleeps).toEqual([3000]);
 
-    const c2 = axios.create({ adapter: guardedAxiosAdapter(policy, notFound as never) as never });
+    const c2 = axios.create({ adapter: guardedAxiosAdapter(policy, notFound) });
     const err = await c2.get("https://svc.test/").catch((e) => e);
     expect(err).toBeInstanceOf(AxiosError);
     expect(m).toBe(1);

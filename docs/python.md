@@ -49,7 +49,12 @@ def get_user(uid): ...
 cb = CircuitBreaker("payments", failure_threshold=5, recovery_timeout=30.0,
                     success_threshold=1, half_open_max_calls=1,
                     failure_on=(Exception,), ignore=(KeyError,), events=bus)
-cb.call(fn) ; await cb.acall(afn) ; @cb decorator
+cb.call(fn)
+await cb.acall(afn)
+
+@cb                 # also works as a decorator
+def charge(): ...
+
 cb.state          # CircuitState.CLOSED / OPEN / HALF_OPEN
 cb.snapshot()     # counters, in-flight probes, opened_at
 cb.on_state_change(lambda old, new: ...)  # returns an unsubscribe function
@@ -165,10 +170,25 @@ Events: `retry.attempt_failed`, `retry.succeeded`, `retry.exhausted`, `circuit.s
 ## Policy
 
 ```python
-from devguard import Policy, Fallback
-policy = Policy(retry=..., circuit_breaker=..., rate_limiter=..., rate_limit_key=lambda uid: uid,
-                cache=..., cache_key=lambda uid: make_key("u", uid), bulkhead=Bulkhead(10),
-                async_bulkhead=AsyncBulkhead(10), timeout=2.0, attempt_timeout=0.5,  # async only
-                fallback=Fallback(lambda exc: DEFAULT, on=(Exception,)))
-policy.call(fn, *args) ; await policy.acall(afn, *args) ; policy.health()
+from devguard import (AsyncBulkhead, Bulkhead, Cache, CircuitBreaker, Fallback, Policy, Retry,
+                      RetryPolicy, TokenBucket, make_key)
+
+DEFAULT = {"status": "unknown"}
+common = dict(
+    retry=Retry(RetryPolicy(max_attempts=3)),
+    circuit_breaker=CircuitBreaker("profiles"),
+    rate_limiter=TokenBucket(100, 50), rate_limit_key=lambda uid: uid,
+    cache=Cache(maxsize=10_000, ttl=60), cache_key=lambda uid: make_key("u", uid),
+    timeout=2.0,                                   # total deadline over all attempts
+    fallback=Fallback(lambda exc: DEFAULT, on=(Exception,)),
+)
+sync_policy = Policy(**common, bulkhead=Bulkhead(10))
+async_policy = Policy(**common, async_bulkhead=AsyncBulkhead(10), attempt_timeout=0.5)
+
+sync_policy.call(fn, uid)
+await async_policy.acall(afn, uid)
+sync_policy.health()
 ```
+
+`attempt_timeout` (a per-attempt timeout) needs cancellation, so it works only with `acall()`;
+`call()` raises `ConfigurationError` when it is set.

@@ -5,16 +5,13 @@
 import { RetryError } from "../errors.js";
 import type { Policy } from "../policy.js";
 
-interface AxiosLikeConfig {
+/** The parts of an axios request config the adapter reads. Real axios configs satisfy it. */
+export interface AxiosLikeConfig {
   method?: string;
-  signal?: AbortSignal | unknown;
-  [k: string]: unknown;
+  signal?: unknown;
 }
-interface AxiosLikeResponse {
-  status: number;
-  [k: string]: unknown;
-}
-type Adapter = (config: AxiosLikeConfig) => Promise<AxiosLikeResponse>;
+/** An axios adapter, typed structurally so axios's own `AxiosAdapter` fits without casts. */
+export type AxiosLikeAdapter<C extends AxiosLikeConfig, R> = (config: C) => Promise<R>;
 
 const IDEMPOTENT = new Set(["get", "head", "options", "put", "delete"]);
 const STATUSES = new Set([429, 502, 503, 504]);
@@ -24,12 +21,15 @@ function retryableStatus(err: unknown): number | undefined {
   return typeof status === "number" && STATUSES.has(status) ? status : undefined;
 }
 
-export function guardedAxiosAdapter(policy: Policy<[]>, adapter: Adapter): Adapter {
-  return async (config) => {
+export function guardedAxiosAdapter<C extends AxiosLikeConfig, R>(
+  policy: Policy<[]>,
+  adapter: AxiosLikeAdapter<C, R>,
+): AxiosLikeAdapter<C, R> {
+  return async (config: C): Promise<R> => {
     if (!IDEMPOTENT.has((config.method ?? "get").toLowerCase())) return adapter(config);
     return policy.execute(async (signal) => {
       try {
-        return await adapter(signal ? { ...config, signal } : config);
+        return await adapter(signal ? ({ ...config, signal } as C) : config);
       } catch (err) {
         // Network errors (no response) and retryable statuses propagate so retry sees them;
         // other HTTP errors are marked so the breaker can ignore them if configured.
