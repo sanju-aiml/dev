@@ -17,3 +17,14 @@
 
 ## Releases
 Follow release-checklist.md. Publishing requires a manual workflow run and environment approval.
+
+## Repository settings (one-time)
+- **Dependency graph**: Settings > Code security > Dependency graph > Enable. Then add the
+  repository variable `DEPENDENCY_REVIEW` = `true` (Settings > Secrets and variables > Actions >
+  Variables) so the `dependency-review` job runs on pull requests. Until then the job is skipped,
+  because GitHub's dependency review API returns 403 without the dependency graph.
+- **Dependabot alerts and security updates**: Settings > Code security.
+- **Branch protection on `main`**: require the CI and Security checks and one review.
+- **`release` environment**: Settings > Environments, with a required reviewer; used by the
+  publish jobs together with PyPI and npm trusted publishing.
+- **Discussions** (optional): see community.md.

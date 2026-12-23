@@ -82,7 +82,10 @@ jobs:
 
   dependency-review:
     # Blocks pull requests that add dependencies with known high or critical vulnerabilities.
-    if: github.event_name == 'pull_request'
+    # Needs the repository's dependency graph (Settings > Code security > Dependency graph);
+    # the API answers 403 without it. After enabling it, set the repository variable
+    # DEPENDENCY_REVIEW to "true" (Settings > Secrets and variables > Actions > Variables).
+    if: github.event_name == 'pull_request' && vars.DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
