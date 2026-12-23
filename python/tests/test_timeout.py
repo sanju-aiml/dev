@@ -122,3 +122,32 @@ def test_thread_timeout_propagates_errors_and_deadline(clock: FakeClock) -> None
                 tt.call(time.sleep, 1, 0)
     with pytest.raises(ConfigurationError):
         ThreadTimeout(0)
+
+
+async def test_with_timeout_passes_through_the_operations_own_timeout_error() -> None:
+    # Regression: wait_for's TimeoutError and the operation's TimeoutError were indistinguishable,
+    # so a driver's own socket timeout was reported as DeadlineExceeded.
+    async def inner() -> None:
+        raise TimeoutError("db socket timeout")
+
+    with pytest.raises(TimeoutError, match="db socket timeout") as info:
+        await with_timeout(inner, 5)
+    assert not isinstance(info.value, DeadlineExceeded)
+
+
+async def test_with_timeout_cancelling_the_caller_cancels_the_operation() -> None:
+    started, cleaned = asyncio.Event(), asyncio.Event()
+
+    async def inner() -> None:
+        started.set()
+        try:
+            await asyncio.sleep(60)
+        finally:
+            cleaned.set()
+
+    outer = asyncio.ensure_future(with_timeout(inner, 30))
+    await started.wait()
+    outer.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await outer
+    assert cleaned.is_set()

@@ -99,7 +99,8 @@ async def with_timeout(awaitable_fn: Callable[[], Awaitable[T]], seconds: float 
     """Run ``awaitable_fn()`` with a timeout, honouring the current deadline.
 
     On timeout the inner task is cancelled (its ``finally`` blocks run) and
-    :class:`DeadlineExceeded` is raised.
+    :class:`DeadlineExceeded` is raised. Exceptions raised by the operation itself,
+    including its own ``TimeoutError``, propagate unchanged.
     """
     limit: float | None = _validate(seconds) if seconds is not None else None
     parent = current_deadline()
@@ -110,10 +111,22 @@ async def with_timeout(awaitable_fn: Callable[[], Awaitable[T]], seconds: float 
         limit = rem if limit is None else min(limit, rem)
     if limit is None:
         return await awaitable_fn()
+    task = asyncio.ensure_future(awaitable_fn())
     try:
-        return await asyncio.wait_for(awaitable_fn(), timeout=limit)
-    except asyncio.TimeoutError as exc:
-        raise DeadlineExceeded(f"operation timed out after {limit:.3f}s") from exc
+        done, _ = await asyncio.wait({task}, timeout=limit)
+    except BaseException:
+        # The caller was cancelled: cancel the inner work too and let it clean up.
+        task.cancel()
+        with contextlib.suppress(BaseException):
+            await task
+        raise
+    if task in done:
+        # The operation's own exceptions (including its own TimeoutError) propagate unchanged.
+        return task.result()
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+    raise DeadlineExceeded(f"operation timed out after {limit:.3f}s")
 
 
 class ThreadTimeout:
