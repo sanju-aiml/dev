@@ -52,3 +52,11 @@ def test_limiters(case) -> None:
 @pytest.mark.parametrize("case", SPEC["fingerprints"])
 def test_fingerprints(case) -> None:
     assert fingerprint(case["method"], case["path"], case["body"], scope=case["scope"]) == case["expected"]
+
+
+@pytest.mark.parametrize("case", SPEC["retryAfter"]["cases"], ids=lambda c: repr(c["value"]))
+def test_retry_after(case) -> None:
+    from devguard import parse_retry_after
+
+    got = parse_retry_after(case["value"], now=SPEC["retryAfter"]["nowMs"] / 1000)
+    assert (None if got is None else round(got * 1000)) == case["expectedMs"]

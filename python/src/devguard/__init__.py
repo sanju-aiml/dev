@@ -37,7 +37,7 @@ from .ratelimit import (
     SlidingWindow,
     TokenBucket,
 )
-from .retry import AttemptInfo, Retry, RetryPolicy, retry
+from .retry import AttemptInfo, Retry, RetryPolicy, parse_retry_after, retry, retry_after_hint
 from .timeout import Deadline, ThreadTimeout, current_deadline, deadline_scope, with_timeout
 
 __version__ = "1.0.0"
@@ -91,6 +91,8 @@ __all__ = [
     "deadline_scope",
     "fingerprint",
     "make_key",
+    "parse_retry_after",
+    "retry_after_hint",
     "retry",
     "with_timeout",
 ]

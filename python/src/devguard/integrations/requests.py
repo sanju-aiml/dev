@@ -11,6 +11,7 @@ from typing import Any
 from requests.adapters import HTTPAdapter
 
 from ..policy import Policy
+from ..retry import parse_retry_after
 
 __all__ = ["GuardedAdapter", "RetryableHTTPStatus"]
 
@@ -22,6 +23,8 @@ class RetryableHTTPStatus(Exception):
     def __init__(self, response: Any) -> None:
         super().__init__(f"HTTP {response.status_code}")
         self.response = response
+        #: Seconds from the response's ``Retry-After`` header, honoured by ``Retry``.
+        self.retry_after = parse_retry_after(response.headers.get("retry-after"))
 
 
 class GuardedAdapter(HTTPAdapter):

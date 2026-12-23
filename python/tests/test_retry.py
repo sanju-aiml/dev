@@ -242,3 +242,113 @@ def test_circuit_open_not_retried_by_default(clock: FakeClock) -> None:
     with pytest.raises(CircuitOpenError):
         make(clock, max_attempts=5).call(f)
     assert calls == 1
+
+
+# -- Retry-After and open circuits (production audit #3, #4) -------------------
+
+from devguard import CircuitOpenError, RateLimitExceeded, parse_retry_after, retry_after_hint  # noqa: E402
+
+
+def test_parse_retry_after_forms() -> None:
+    assert parse_retry_after("120") == 120.0
+    assert parse_retry_after(" 0 ") == 0.0
+    assert parse_retry_after(None) is None
+    assert parse_retry_after("") is None
+    assert parse_retry_after("soon") is None
+    assert parse_retry_after("-5") is None
+    now = 784111777.0  # Sun, 06 Nov 1994 08:49:37 GMT
+    assert parse_retry_after("Sun, 06 Nov 1994 08:50:37 GMT", now=now) == 60.0
+    assert parse_retry_after("Sun, 06 Nov 1994 08:48:37 GMT", now=now) == 0.0
+
+
+def test_retry_after_hint_reads_numeric_attribute_only() -> None:
+    assert retry_after_hint(RateLimitExceeded(2.5, 10)) == 2.5
+    e = ValueError()
+    e.retry_after = "3"  # type: ignore[attr-defined]
+    assert retry_after_hint(e) is None
+    e.retry_after = float("nan")  # type: ignore[attr-defined]
+    assert retry_after_hint(e) is None
+    assert retry_after_hint(ValueError()) is None
+
+
+def test_retry_waits_at_least_retry_after(clock: FakeClock) -> None:
+    calls = 0
+
+    def limited() -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RateLimitExceeded(retry_after=1.5, limit=10)
+        return "ok"
+
+    r = Retry(RetryPolicy(max_attempts=3, base_delay=0.1, max_delay=5), clock=clock, random=Seq(1.0))
+    assert r.call(limited) == "ok"
+    assert clock.sleeps == [1.5]  # hint 1.5s beats backoff 0.1s
+
+
+def test_retry_after_beyond_max_delay_gives_up(clock: FakeClock) -> None:
+    def limited() -> None:
+        raise RateLimitExceeded(retry_after=60, limit=10)
+
+    r = Retry(RetryPolicy(max_attempts=5, base_delay=0.1, max_delay=5), clock=clock, random=Seq(1.0))
+    with pytest.raises(RetryError) as info:
+        r.call(limited)
+    assert info.value.attempts == 1 and clock.sleeps == []
+
+
+def test_retry_after_can_be_disabled(clock: FakeClock) -> None:
+    calls = 0
+
+    def limited() -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RateLimitExceeded(retry_after=60, limit=10)
+        return "ok"
+
+    r = Retry(
+        RetryPolicy(max_attempts=2, base_delay=0.1, jitter="none", respect_retry_after=False), clock=clock
+    )
+    assert r.call(limited) == "ok"
+    assert clock.sleeps == [0.1]
+
+
+def test_custom_filters_do_not_reenable_open_circuit_retries(clock: FakeClock) -> None:
+    calls = 0
+
+    def open_circuit() -> None:
+        nonlocal calls
+        calls += 1
+        raise CircuitOpenError("svc", 0.5)
+
+    r = make(clock, max_attempts=5, give_up_on=(KeyError,), retry_if=lambda e: True)
+    with pytest.raises(CircuitOpenError):
+        r.call(open_circuit)
+    assert calls == 1
+
+
+def test_open_circuit_retry_is_opt_in_and_waits_retry_after(clock: FakeClock) -> None:
+    calls = 0
+
+    def flaky_circuit() -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise CircuitOpenError("svc", 0.5)
+        return "ok"
+
+    r = Retry(RetryPolicy(max_attempts=2, base_delay=0.0, max_delay=1, retry_open_circuit=True), clock=clock)
+    assert r.call(flaky_circuit) == "ok"
+    assert clock.sleeps == [0.5]
+
+
+def test_retry_if_evaluated_once_per_failure(clock: FakeClock) -> None:
+    seen = []
+
+    def predicate(exc: BaseException) -> bool:
+        seen.append(exc)
+        return False
+
+    with pytest.raises(ConnectionError):
+        make(clock, retry_if=predicate).call(Flaky(5))
+    assert len(seen) == 1

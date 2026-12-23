@@ -7,7 +7,7 @@ export {
   EventBus, InMemoryMetrics, MetricsRecorder, makeEvent, DEFAULT_BUCKETS,
   type DevGuardEvent, type Handler, type AttrValue, type EventBusOptions,
 } from "./observability.js";
-export { Retry, type RetryOptions, type AttemptInfo, type CallOptions } from "./retry.js";
+export { Retry, parseRetryAfter, retryAfterHint, type RetryOptions, type AttemptInfo, type CallOptions } from "./retry.js";
 export { CircuitBreaker, type CircuitBreakerOptions, type CircuitState, type CircuitSnapshot } from "./circuitBreaker.js";
 export {
   TokenBucket, LeakyBucket, FixedWindow, SlidingWindow, RateLimiter, MemoryStore, normalizeKey,

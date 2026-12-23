@@ -7,7 +7,7 @@ const EXPECTED = [
   "IdempotencyInProgress", "InMemoryMetrics", "LeakyBucket", "MemoryIdempotencyStore", "MemoryStore", "MetricsRecorder", "Policy",
   "RateLimitExceeded", "RateLimiter", "Retry", "RetryError", "SENSITIVE_HEADERS", "SYSTEM_CLOCK", "SingleFlight", "SlidingWindow",
   "StorageError", "SystemClock", "TokenBucket", "VERSION", "anySignal", "fingerprint", "isAbortError", "makeEvent", "makeKey",
-  "normalizeKey", "validateIdempotencyKey", "withTimeout",
+  "normalizeKey", "parseRetryAfter", "retryAfterHint", "validateIdempotencyKey", "withTimeout",
 ].sort();
 
 describe("public API", () => {

@@ -174,3 +174,32 @@ def test_requests_adapter(clock: FakeClock) -> None:
         assert s.post("https://svc.test/").status_code == 200
     finally:
         ra.HTTPAdapter.send = orig
+
+
+def test_httpx_honours_retry_after_header(clock: FakeClock) -> None:
+    from devguard.integrations.httpx import GuardedTransport
+
+    n = {"c": 0}
+
+    def handler(request):
+        n["c"] += 1
+        if n["c"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "2"})
+        return httpx.Response(200)
+
+    policy = Policy(
+        retry=Retry(RetryPolicy(max_attempts=3, base_delay=0.01, max_delay=5), clock=clock, random=Seq(1.0))
+    )
+    with httpx.Client(transport=GuardedTransport(policy, httpx.MockTransport(handler))) as client:
+        assert client.get("https://svc.test/").status_code == 200
+    assert clock.sleeps == [2.0]
+
+
+def test_requests_retryable_status_parses_retry_after() -> None:
+    requests = pytest.importorskip("requests")
+    from devguard.integrations.requests import RetryableHTTPStatus
+
+    r = requests.Response()
+    r.status_code = 503
+    r.headers["Retry-After"] = "7"
+    assert RetryableHTTPStatus(r).retry_after == 7.0

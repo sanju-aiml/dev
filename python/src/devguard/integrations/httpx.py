@@ -3,7 +3,8 @@
 Responses with a status in ``retry_statuses`` are turned into
 :class:`RetryableHTTPStatus` so retry and circuit breaker logic sees them as
 failures; after the final attempt the last response is returned unchanged.
-Only idempotent methods are retried by default.
+Only idempotent methods are retried by default. A ``Retry-After`` header on a
+retryable response sets the minimum wait before the next attempt.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 import httpx
 
 from ..policy import Policy
+from ..retry import parse_retry_after
 
 __all__ = ["GuardedTransport", "AsyncGuardedTransport", "RetryableHTTPStatus"]
 
@@ -24,6 +26,8 @@ class RetryableHTTPStatus(Exception):
     def __init__(self, response: httpx.Response) -> None:
         super().__init__(f"HTTP {response.status_code}")
         self.response = response
+        #: Seconds from the response's ``Retry-After`` header, honoured by ``Retry``.
+        self.retry_after = parse_retry_after(response.headers.get("retry-after"))
 
 
 class GuardedTransport(httpx.BaseTransport):

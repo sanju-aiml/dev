@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import email.utils
 import functools
 import inspect
+import math
 import random as _random
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypeVar, cast
@@ -15,7 +18,7 @@ from .errors import CircuitOpenError, ConfigurationError, DeadlineExceeded, Retr
 from .observability import EventBus, emit
 from .timeout import current_deadline
 
-__all__ = ["RetryPolicy", "Retry", "AttemptInfo", "retry"]
+__all__ = ["RetryPolicy", "Retry", "AttemptInfo", "retry", "parse_retry_after", "retry_after_hint"]
 
 T = TypeVar("T")
 
@@ -26,6 +29,42 @@ NEVER_RETRY: tuple[type[BaseException], ...] = (
     SystemExit,
     GeneratorExit,
 )
+
+
+def parse_retry_after(value: str | None, *, now: float | None = None) -> float | None:
+    """Parse an HTTP ``Retry-After`` value (delta-seconds or HTTP-date) into seconds.
+
+    Returns ``None`` for missing or malformed values; past dates give ``0.0``.
+    """
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if text.isdigit():
+        return float(int(text))
+    try:
+        when = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if when is None or when.tzinfo is None:
+        return None
+    current = time.time() if now is None else now
+    return max(0.0, when.timestamp() - current)
+
+
+def retry_after_hint(exc: BaseException) -> float | None:
+    """Server- or component-provided minimum wait carried by ``exc``, in seconds.
+
+    Reads a numeric ``retry_after`` attribute, which :class:`RateLimitExceeded`,
+    :class:`CircuitOpenError` and the HTTP integrations' ``RetryableHTTPStatus`` set.
+    """
+    hint = getattr(exc, "retry_after", None)
+    if isinstance(hint, bool) or not isinstance(hint, (int, float)):
+        return None
+    if math.isnan(hint) or hint < 0:
+        return None
+    return float(hint)
 
 
 @dataclass(frozen=True)
@@ -53,10 +92,16 @@ class RetryPolicy:
     multiplier: float = 2.0
     jitter: Literal["full", "none"] = "full"
     retry_on: tuple[type[BaseException], ...] = (Exception,)
-    give_up_on: tuple[type[BaseException], ...] = (CircuitOpenError,)
-    """Never retried. By default an open circuit is not retried: retrying it only adds load."""
+    give_up_on: tuple[type[BaseException], ...] = ()
     retry_if: Callable[[BaseException], bool] | None = None
     max_total_delay: float | None = None
+    retry_open_circuit: bool = False
+    """Retry :class:`CircuitOpenError`. Off by default, whatever filters are set:
+    retrying an open circuit only adds load to a dependency that is already failing."""
+    respect_retry_after: bool = True
+    """Wait at least the ``retry_after`` an error carries (HTTP ``Retry-After``,
+    rate-limit and circuit hints). If that wait exceeds ``max_delay``, stop retrying
+    instead of retrying early or waiting longer than configured."""
 
     def __post_init__(self) -> None:
         if not isinstance(self.max_attempts, int) or self.max_attempts < 1:
@@ -86,6 +131,8 @@ class RetryPolicy:
 
     def should_retry(self, exc: BaseException) -> bool:
         if isinstance(exc, NEVER_RETRY):
+            return False
+        if isinstance(exc, CircuitOpenError) and not self.retry_open_circuit:
             return False
         if self.give_up_on and isinstance(exc, self.give_up_on):
             return False
@@ -119,12 +166,20 @@ class Retry:
             return cap * r
         return cap
 
-    def _plan(self, attempt: int, exc: BaseException, start: float, slept: float) -> float | bool:
+    def _plan(
+        self, attempt: int, exc: BaseException, retryable: bool, start: float, slept: float
+    ) -> float | bool:
         """Return the delay before the next attempt, or ``False``/``True`` to stop
         (``True`` meaning the active deadline is what stopped it)."""
-        if attempt >= self.policy.max_attempts or not self.policy.should_retry(exc):
+        if not retryable or attempt >= self.policy.max_attempts:
             return False
         delay = self._delay(attempt)
+        if self.policy.respect_retry_after:
+            hint = retry_after_hint(exc)
+            if hint is not None:
+                if hint > self.policy.max_delay:
+                    return False
+                delay = max(delay, hint)
         if self.policy.max_total_delay is not None and slept + delay > self.policy.max_total_delay:
             return False
         deadline = current_deadline()
@@ -143,9 +198,11 @@ class Retry:
             self.on_retry(info)
         return delay
 
-    def _give_up(self, attempt: int, exc: BaseException, deadline_stop: bool) -> BaseException:
+    def _give_up(
+        self, attempt: int, exc: BaseException, retryable: bool, deadline_stop: bool
+    ) -> BaseException:
         emit(self.events, "retry.exhausted", self.name, attempts=attempt, error=type(exc).__name__)
-        if not self.policy.should_retry(exc):
+        if not retryable:
             return exc
         deadline = current_deadline()
         if deadline_stop or (deadline is not None and deadline.expired()):
@@ -164,9 +221,10 @@ class Retry:
             try:
                 result = fn(*args, **kwargs)
             except BaseException as exc:
-                delay = self._plan(attempt, exc, start, slept)
+                retryable = self.policy.should_retry(exc)  # evaluated once per failure
+                delay = self._plan(attempt, exc, retryable, start, slept)
                 if isinstance(delay, bool):
-                    err = self._give_up(attempt, exc, delay)
+                    err = self._give_up(attempt, exc, retryable, delay)
                     if err is exc:
                         raise
                     raise err from exc
@@ -186,9 +244,10 @@ class Retry:
             try:
                 result = await fn(*args, **kwargs)
             except BaseException as exc:
-                delay = self._plan(attempt, exc, start, slept)
+                retryable = self.policy.should_retry(exc)  # evaluated once per failure
+                delay = self._plan(attempt, exc, retryable, start, slept)
                 if isinstance(delay, bool):
-                    err = self._give_up(attempt, exc, delay)
+                    err = self._give_up(attempt, exc, retryable, delay)
                     if err is exc:
                         raise
                     raise err from exc

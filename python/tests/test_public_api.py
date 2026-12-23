@@ -53,6 +53,8 @@ EXPECTED = {
     "deadline_scope",
     "fingerprint",
     "make_key",
+    "parse_retry_after",
+    "retry_after_hint",
     "retry",
     "with_timeout",
 }

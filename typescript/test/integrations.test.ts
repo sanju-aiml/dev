@@ -63,6 +63,16 @@ describe("fetch wrapper", () => {
     expect(posts).toBe(3);
   });
 
+  it("honours Retry-After on retryable responses", async () => {
+    let n = 0;
+    const fake = (async () =>
+      ++n === 1 ? new Response("", { status: 429, headers: { "Retry-After": "2" } }) : new Response("ok")) as typeof fetch;
+    const clock = new FakeClock();
+    const f = guardedFetch(new Policy<[]>({ retry: new Retry({ maxAttempts: 3, baseDelayMs: 10, maxDelayMs: 5000, clock, random: seq(1) }) }), { fetch: fake });
+    expect((await f("https://svc.test/")).status).toBe(200);
+    expect(clock.sleeps).toEqual([2000]);
+  });
+
   it("forwards abort signals to fetch", async () => {
     let seen: AbortSignal | undefined;
     const fake = (async (_i: RequestInfo | URL, init?: RequestInit) => { seen = init?.signal ?? undefined; return new Response("ok"); }) as typeof fetch;
@@ -91,6 +101,16 @@ describe("axios adapter", () => {
       m++;
       throw new AxiosError("nf", "ERR_BAD_REQUEST", config, null, { status: 404, data: "", statusText: "", headers: {}, config });
     };
+    let r = 0;
+    const limited = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+      if (++r === 1) throw new AxiosError("limited", "ERR_BAD_REQUEST", config, null, { status: 429, data: "", statusText: "", headers: { "retry-after": "3" }, config });
+      return { status: 200, data: "ok", statusText: "OK", headers: {}, config };
+    };
+    const clock = new FakeClock();
+    const p3 = new Policy<[]>({ retry: new Retry({ maxAttempts: 3, baseDelayMs: 10, maxDelayMs: 5000, clock, random: seq(1), retryIf: axiosRetryIf }) });
+    expect((await axios.create({ adapter: guardedAxiosAdapter(p3, limited as never) as never }).get("https://svc.test/")).data).toBe("ok");
+    expect(clock.sleeps).toEqual([3000]);
+
     const c2 = axios.create({ adapter: guardedAxiosAdapter(policy, notFound as never) as never });
     const err = await c2.get("https://svc.test/").catch((e) => e);
     expect(err).toBeInstanceOf(AxiosError);

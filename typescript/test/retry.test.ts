@@ -89,3 +89,76 @@ describe("Retry", () => {
     expect(new Retry({ maxAttempts: 100, baseDelayMs: 1, maxDelayMs: 5, multiplier: 10 }).backoffCap(99)).toBe(5);
   });
 });
+
+describe("Retry-After and open circuits (production audit #3, #4)", () => {
+  it("parses delta-seconds and HTTP dates", async () => {
+    const { parseRetryAfter } = await import("../src/index.js");
+    expect(parseRetryAfter("120")).toBe(120_000);
+    expect(parseRetryAfter(" 0 ")).toBe(0);
+    expect(parseRetryAfter(undefined)).toBeUndefined();
+    expect(parseRetryAfter(null)).toBeUndefined();
+    expect(parseRetryAfter("")).toBeUndefined();
+    expect(parseRetryAfter("-5")).toBeUndefined();
+    expect(parseRetryAfter("1.5")).toBeUndefined();
+    expect(parseRetryAfter("soon")).toBeUndefined();
+    const now = Date.parse("Sun, 06 Nov 1994 08:49:37 GMT");
+    expect(parseRetryAfter("Sun, 06 Nov 1994 08:50:37 GMT", now)).toBe(60_000);
+    expect(parseRetryAfter("Sun, 06 Nov 1994 08:48:37 GMT", now)).toBe(0);
+  });
+
+  it("reads hints from errors and response headers", async () => {
+    const { retryAfterHint, RateLimitExceeded } = await import("../src/index.js");
+    expect(retryAfterHint(new RateLimitExceeded(2500, 10))).toBe(2500);
+    expect(retryAfterHint({ response: { headers: new Headers({ "Retry-After": "3" }) } })).toBe(3000);
+    expect(retryAfterHint({ response: { headers: { "retry-after": "4" } } })).toBe(4000);
+    expect(retryAfterHint({ retryAfterMs: Number.NaN })).toBeUndefined();
+    expect(retryAfterHint(new Error("x"))).toBeUndefined();
+    expect(retryAfterHint("x")).toBeUndefined();
+  });
+
+  it("waits at least the hint, and gives up when it exceeds maxDelayMs", async () => {
+    const { RateLimitExceeded } = await import("../src/index.js");
+    const clock = new FakeClock();
+    let n = 0;
+    const limited = async () => {
+      if (++n === 1) throw new RateLimitExceeded(1500, 10);
+      return "ok";
+    };
+    expect(await new Retry({ maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 5000, clock, random: seq(1) }).execute(limited)).toBe("ok");
+    expect(clock.sleeps).toEqual([1500]);
+
+    const clock2 = new FakeClock();
+    const err = await new Retry({ maxAttempts: 5, baseDelayMs: 100, maxDelayMs: 5000, clock: clock2, random: seq(1) })
+      .execute(async () => { throw new RateLimitExceeded(60_000, 10); })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(RetryError);
+    expect(err.attempts).toBe(1);
+    expect(clock2.sleeps).toEqual([]);
+
+    const clock3 = new FakeClock();
+    let m = 0;
+    await new Retry({ maxAttempts: 2, baseDelayMs: 100, jitter: "none", respectRetryAfter: false, clock: clock3 })
+      .execute(async () => { if (++m === 1) throw new RateLimitExceeded(60_000, 10); return 1; });
+    expect(clock3.sleeps).toEqual([100]);
+  });
+
+  it("custom retryIf does not re-enable open-circuit retries; opt-in waits the hint", async () => {
+    const { CircuitOpenError } = await import("../src/index.js");
+    let calls = 0;
+    const open = async () => { calls++; throw new CircuitOpenError("svc", 500); };
+    await expect(new Retry({ maxAttempts: 5, retryIf: () => true, clock: new FakeClock() }).execute(open)).rejects.toBeInstanceOf(CircuitOpenError);
+    expect(calls).toBe(1);
+
+    const clock = new FakeClock();
+    let k = 0;
+    const flakyCircuit = async () => { if (++k === 1) throw new CircuitOpenError("svc", 500); return "ok"; };
+    expect(await new Retry({ maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 1000, retryOpenCircuit: true, clock }).execute(flakyCircuit)).toBe("ok");
+    expect(clock.sleeps).toEqual([500]);
+  });
+
+  it("evaluates retryIf once per failure", async () => {
+    let seen = 0;
+    await expect(new Retry({ retryIf: () => { seen++; return false; }, clock: new FakeClock() }).execute(flaky(5).fn)).rejects.toThrow();
+    expect(seen).toBe(1);
+  });
+});

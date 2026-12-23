@@ -1,13 +1,18 @@
 /** Wrap global fetch with a Policy. Retries idempotent methods on network errors and 429/502/503/504. */
 import type { Policy } from "../policy.js";
+import { parseRetryAfter } from "../retry.js";
 
 export const IDEMPOTENT: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
 export const DEFAULT_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
 
 export class RetryableHttpStatus extends Error {
+  /** Milliseconds from the response's Retry-After header, honoured by Retry. */
+  readonly retryAfterMs: number | undefined;
+
   constructor(readonly response: Response) {
     super(`HTTP ${response.status}`);
     this.name = "RetryableHttpStatus";
+    this.retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
   }
 }
 
