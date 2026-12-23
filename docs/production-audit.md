@@ -50,7 +50,7 @@ Note: the brief refers to PR #2; the repository has a single pull request, #1, f
 | 8 | Fixed | `4d392de` | `test_fastapi_app` |
 | 9 | Fixed | `601c4c0`, `4d392de` | Covered by existing listener/handler isolation tests |
 | 10 | Fixed | `8c4b661` | `test_retry_if_evaluated_once_per_failure`; TypeScript "evaluates retryIf once per failure" |
-| 11 | Fixed | this commit | `scripts/check_links.py` (CI `docs` job; external links weekly in the Security workflow) |
+| 11 | Fixed | `116cba2` | `scripts/check_links.py` (CI `docs` job; external links weekly in the Security workflow) |
 | 12 | Documented and tested | `4d392de` | `test_none_is_a_cached_value_distinguishable_from_a_miss`; TypeScript "undefined as a value" |
 
 Behaviour changes for anyone who used a pre-release build of this branch: `RetryPolicy.give_up_on`
