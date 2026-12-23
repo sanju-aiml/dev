@@ -57,11 +57,12 @@ through `with_timeout`, documented examples, public API compatibility, packaging
 
 ## GitHub Actions (PR #1, 2026-12-23)
 
-At `c2b0dae` all 18 checks passed on GitHub-hosted runners: Python 3.10-3.14, Python with a
-real Redis service, Node 22 and 24, runtime checks of the packed tarball on Node 18 and 20,
-package build and clean installs, documentation links, bandit, pip-audit, npm audit, gitleaks,
-and CodeQL for Python and JavaScript/TypeScript. The weekly external link check is skipped on
-pull requests by design. No job reports a deprecation warning.
+At `60d02e6` all 18 checks that run on pull requests passed on GitHub-hosted runners: Python
+3.10-3.14, Python with a real Redis service, Node 22 and 24, runtime checks of the packed tarball
+on Node 18 and 20, package build and clean installs, documentation links, bandit, pip-audit,
+npm audit, gitleaks, and CodeQL for Python and JavaScript/TypeScript. Two jobs are skipped by
+design: the weekly external link check, and dependency review until the repository's dependency
+graph is enabled (see docs/maintainers.md). No job reports a deprecation warning.
 
 The first CodeQL run reported 18 code-quality alerts (1 error, 2 warnings, 15 notes). The
 error, both warnings and the 4 lower notes that pointed at real code were fixed in `c6fde7b`.
