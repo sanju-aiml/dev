@@ -1,19 +1,19 @@
 # Test and verification report: 1.0.0
 
-Local run on 2026-12-23 (after the production readiness fixes) from a clean clone of branch `feature/devguard-1.0`, on a 4-vCPU Linux
+Local run on 2026-12-23 (final release candidate) from a clean clone of branch `feature/devguard-1.0`, on a 4-vCPU Linux
 VM; GitHub Actions results are at the end. Raw JUnit XML and coverage reports are in the release bundle under `artifacts/`.
 
 ## Results
 
 | Check | Result |
 |---|---|
-| Python tests, CPython 3.10.22 / 3.11.18 / 3.12.3 / 3.13.18 (installed wheel) | 220 passed, 0 failed, 0 skipped on each |
-| Python Redis tests against a real Redis 7.0.15 server | 9 passed |
+| Python tests, CPython 3.10.22 / 3.11.18 / 3.12.3 / 3.13.18 (installed wheel) | 240 passed, 0 failed, 0 skipped on each |
+| Python Redis tests against a real Redis 7.0.15 server | 9 passed on each of the four versions |
 | Python flakiness check (10 consecutive full runs) | 10 / 10 passed |
 | Python lint (`ruff check`, `ruff format --check`) | pass |
 | Python types (`mypy --strict`) | pass, 21 source files |
 | Python compile (`compileall`) | pass |
-| TypeScript tests, Node.js 22.24.0 (vitest 5) | 125 passed, 0 failed, 0 skipped |
+| TypeScript tests, Node.js 22.24.0 (vitest 5) | 126 passed, 0 failed, 0 skipped |
 | TypeScript flakiness check (5 consecutive runs) | 5 / 5 passed |
 | TypeScript lint (eslint 10, typescript-eslint) | pass |
 | TypeScript types (`tsc --noEmit`, strict + `noUncheckedIndexedAccess`) | pass |
@@ -24,6 +24,7 @@ VM; GitHub Actions results are at the end. Raw JUnit XML and coverage reports ar
 | Type declarations consumed by a clean TypeScript project | pass |
 | Tree-shaking (esbuild, importing only `Retry`) | unused modules (limiters, cache, idempotency, metrics) absent from bundle |
 | Examples (`quickstart`, demo APIs) in both languages | run successfully |
+| Documentation examples | every TypeScript block type-checks against the API (`test/docs.test.ts`); every Python block compiles with real imports and the README examples run (`tests/test_docs.py`) |
 | Workflow lint (actionlint 1.7.12) | pass |
 | Documentation links (`scripts/check_links.py`) | 29 Markdown files, 0 broken relative links or anchors; external links are checked weekly in CI (this sandbox cannot reach them) |
 | Security tools: bandit 1.9.4, pip-audit 2.10.1, npm audit, detect-secrets 1.5.0 | 0 issues, 0 known vulnerabilities, 0 vulnerabilities; detect-secrets flags only SHA-256 test fixtures |
@@ -33,7 +34,7 @@ VM; GitHub Actions results are at the end. Raw JUnit XML and coverage reports ar
 
 | Package | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| Python (coverage.py, branch mode) | 1703 statements, 40-41 missed | 426 branches, 29-32 partial | n/a | 96% combined |
+| Python (coverage.py, branch mode) | 1713 statements, 40-41 missed | 428 branches, 29-32 partial | n/a | 96% combined |
 | TypeScript (v8) | 98.66% (814/825) | 93.88% | 99.42% | 99.7% |
 
 Python coverage varies by one or two lines between runs because some branches depend on thread
@@ -51,7 +52,8 @@ slot release, cache leader cancellation, timeout cleanup), boundary values (toke
 fixed/sliding window edges, TTL expiry), error paths, storage failures, invalid configuration,
 large inputs (long keys hashed), memory growth (10k-200k keys against bounded stores),
 event handler failures, stale in-flight circuit results, `Retry-After` handling, bounded rate-limit
-waits (including real Redis), cached `None`/`undefined`, public API compatibility, packaging, and cross-language behaviour.
+waits (including real Redis), cached `None`/`undefined`, an operation's own `TimeoutError` passing
+through `with_timeout`, documented examples, public API compatibility, packaging, and cross-language behaviour.
 
 ## GitHub Actions (PR #1, 2026-12-23)
 

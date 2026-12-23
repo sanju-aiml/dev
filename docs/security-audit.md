@@ -1,6 +1,6 @@
 # Security review: DevGuard 1.0.0
 
-Date: 2026-12-22. Scope: `python/src/devguard`, `typescript/src`, workflows. This is an
+Date: 2026-12-22, rechecked 2026-12-23 for the release candidate. Scope: `python/src/devguard`, `typescript/src`, workflows. This is an
 internal review by the maintainers, not an external audit or certification.
 
 ## Tools run (actual results)
@@ -13,6 +13,8 @@ internal review by the maintainers, not an external audit or certification.
 | npm dependency audit | `npm audit` (dev dependencies; there are no runtime dependencies) | 0 vulnerabilities after upgrading to vitest 5 / eslint 10; the initial vitest 3 toolchain had 2 critical and 5 moderate advisories |
 | Secret scan | detect-secrets 1.5.0 over the working tree | no secrets; only hits were tool cache files (git-ignored) and SHA-256 test vectors in `spec/conformance.json` (false positives). Sanity check: a planted GitHub-token-shaped string was detected. |
 | Secret scan in CI | gitleaks | passed on GitHub Actions (PR #1) |
+| Dependency review in CI | actions/dependency-review-action, fails on high or critical | runs on every pull request |
+| Supply chain | Actions pinned to commit SHAs, `persist-credentials: false`, least-privilege permissions; release builds CycloneDX SBOMs, `SHA256SUMS` and provenance attestations; OIDC trusted publishing behind manual dispatch and the `release` environment | configured; publishing not run |
 | CodeQL | GitHub CodeQL, security-and-quality queries | passed on PR #1 after fixes: no security alerts; 1 quality error and 2 warnings fixed, 11 notes documented as intended or false positives |
 
 Raw outputs: `artifacts/security/` in the release bundle.
